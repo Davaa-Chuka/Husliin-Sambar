@@ -173,10 +173,21 @@ class MainActivity : Activity() {
             actions.addView(Button(this).apply { text=if(w.done) "Буцаах" else "Биелсэн"; textSize=10f; setOnClickListener { save(load().map { if(it.id==w.id) it.copy(done=!it.done) else it }); renderList() } })
             actions.addView(Button(this).apply { text="Засах"; textSize=10f; setOnClickListener { editWish(w) } })
             actions.addView(Button(this).apply { text="Устгах"; textSize=10f; setOnClickListener { AlertDialog.Builder(this@MainActivity).setMessage("Энэ хүслийг устгах уу?").setNegativeButton("Болих",null).setPositiveButton("Устгах"){_,_->save(load().filterNot{it.id==w.id});renderList()}.show() } })
+            actions.addView(Button(this).apply { text="Google"; textSize=10f; setOnClickListener { openIdeaSearch("https://www.google.com/search?q=", w.title) } })
+            actions.addView(Button(this).apply { text="YouTube"; textSize=10f; setOnClickListener { openIdeaSearch("https://www.youtube.com/results?search_query=", w.title) } })
             card.addView(actions)
             val lp=LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,10,0,0); list.addView(card,lp)
         }
         if(items.isEmpty()) list.addView(TextView(this).apply { text="Одоогоор хүсэл алга. Шинэ хүсэл нэмээрэй."; textSize=15f; setTextColor(muted); gravity=Gravity.CENTER; setPadding(20,45,20,20) })
+    }
+
+    private fun openIdeaSearch(baseUrl: String, query: String) {
+        try {
+            val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(baseUrl + encoded)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Хөтөч нээх боломжгүй байна.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun editWish(old: Wish?) {
