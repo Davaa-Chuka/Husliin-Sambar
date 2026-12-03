@@ -16,6 +16,26 @@ class MainActivity : Activity() {
     private lateinit var search: EditText
     private var tab = 0
     private var filter = "Бүгд"
+    private var declarationDraft = ""
+    private val readLessons get() = prefs.getStringSet("read_lessons", emptySet()) ?: emptySet()
+    private val lessons = listOf(
+        "Тодорхой хүсэл бичих" to "Хүсэл гэдэг ерөнхий мөрөөдөл биш, өөрт тань утга учиртай тодорхой зорилго юм. Юуг хүсэж байгаагаа нэг өгүүлбэрээр, эерэг бөгөөд ойлгомжтой бич. Өөрийн хянаж чадах зүйлд төвлөр.",
+        "Яагаад гэдгээ олох" to "Хүсэл бүрийн цаана шалтгаан байдаг. Энэ хүсэл биелбэл амьдралд тань юу өөрчлөгдөхийг бич. Шалтгаан тань үнэт зүйлтэй нийцэж байвал тууштай байх хүч нэмэгдэнэ.",
+        "Мэдрэмжээ төсөөлөх" to "Зорилго биелсэн үеийн мэдрэмжээ тайван төсөөл. Баяр, талархал, амар амгалан гэх мэт мэдрэмжээ нэрлэ. Төсөөлөл нь бодит алхмыг орлохгүй, харин чиглэлээ санахад тусална.",
+        "Өөртөө итгэх" to "Өөртөө итгэх итгэл жижиг амлалтаа биелүүлэхээс эхэлдэг. Өдөр бүр хийж чадах нэг жижиг алхам сонгоод хэрэгжүүл. Алдаа гарвал өөрийгөө буруутгахын оронд сургамж ав.",
+        "Хязгаарлах бодлоо таних" to "Би чадахгүй, оройтсон гэх бодол төрөхөд түүнийг баримт гэж бүү хүлээж ав. Ямар нотолгоо байгааг асууж, илүү бодитой хувилбараар соль.",
+        "Зорилгоо хэмжигдэхүйц болгох" to "Хэзээ, хэр их, ямар үр дүн гаргахыг тодорхойл. Хэмжигдэхүйц зорилго ахиц дэвшлээ шалгах боломж өгнө. Хэт том зорилгыг жижиг хэсэгт хуваа.",
+        "Төлөвлөгөө гаргах" to "Зорилгод хүрэх 3–5 гол алхмыг дарааллаар нь бич. Алхам бүрт хугацаа болон шаардлагатай нөөцөө тэмдэглэ. Төлөвлөгөө төгс байх албагүй, хэрэгжиж сайжирч болно.",
+        "Өдөр тутмын дадал" to "Өдөр бүрийн богино үйлдэл урт хугацаанд үр дүн бий болгодог. Өөрт тохирох цагт 10–20 минут зарцуулж, хийсэн эсэхээ тэмдэглэ.",
+        "Талархлыг дадал болгох" to "Өдөрт өөрт байгаа гурван сайн зүйлийг анзаар. Талархал нь бодит бэрхшээлийг үгүйсгэх биш, амьдралын эерэг талыг мөн харах дадал юм.",
+        "Саад бэрхшээлийг даван туулах" to "Саад гарвал зорилгоо шууд орхих хэрэггүй. Юу саад болж байгааг тодорхойлж, хянаж чадах нэг шийдэл сонго. Шаардлагатай бол хугацаа, арга барилаа өөрчил.",
+        "Орчноо бэлдэх" to "Зорилгод тань туслах орчин бүрдүүл. Хэрэгтэй зүйлээ ойр байлгаж, анхаарал сарниулагчийг багасга. Танд урам өгдөг хүмүүстэй туршлагаа хуваалц.",
+        "Цаг ба анхаарлаа удирдах" to "Хамгийн чухал нэг ажлаа өдөр бүр эхэлж хий. Том ажлыг богино хугацааны хэсгүүдэд хувааж, амралтаа төлөвлө. Бүхнийг зэрэг хийх гэж бүү яар.",
+        "Ахиц дэвшлээ үнэлэх" to "Долоо хоног бүр юу хийснээ, юу сурсан, юуг өөрчлөхөө тэмдэглэ. Зөвхөн эцсийн үр дүнг бус туулсан замын ахицыг ч үнэл.",
+        "Уян хатан байх" to "Нөхцөл байдал өөрчлөгдвөл зорилгод хүрэх арга замаа шинэчил. Арга барилаа өөрчлөх нь хүсэл мөрөөдлөөсөө буцаж байгаа хэрэг биш.",
+        "Өөрийгөө урамшуулах" to "Жижиг амжилтаа тэмдэглэ. Өөртөө тохирсон эрүүл урамшуулал өгч, амралт болон эрч хүчээ хамгаал. Бусадтай бус, өмнөх өөртэйгөө харьцуул.",
+        "Үйлдлээ эхлүүлэх" to "Төгс мөчийг хүлээх хэрэггүй. Өнөөдөр 5 минутын дотор хийж болох эхний алхмаа сонгоод хий. Хүсэл бодит болох эхлэл нь тогтмол үйлдэл юм."
+    )
     private val green = 0xFF12392E.toInt()
     private val gold = 0xFFC7A45B.toInt()
     private val cream = 0xFFF6F1E7.toInt()
@@ -83,10 +103,10 @@ class MainActivity : Activity() {
             return
         }
         if (tab == 1) {
-            val declaration = EditText(this).apply { hint="Миний амьдралын тунхаглалыг энд бичнэ…"; minLines=3; setText(prefs.getString("declaration","")); setTextColor(green) }
+            declarationDraft = declarationDraft.ifEmpty { prefs.getString("declaration","") ?: "" }\n            val declaration = EditText(this).apply { hint="Миний амьдралын тунхаглалыг энд бичнэ…"; minLines=3; setText(declarationDraft); setTextColor(green); addTextChangedListener(SimpleWatcher { declarationDraft = text.toString() }) }
             list.addView(TextView(this).apply { text="МИНИЙ ТУНХАГЛАЛ"; textSize=14f; setTextColor(gold); setPadding(4,12,4,4) })
             list.addView(declaration)
-            list.addView(Button(this).apply { text="Тунхаглалыг хадгалах"; setOnClickListener { prefs.edit().putString("declaration",declaration.text.toString()).apply(); Toast.makeText(this@MainActivity,"Хадгаллаа",Toast.LENGTH_SHORT).show() } })
+            list.addView(Button(this).apply { text="Тунхаглалыг хадгалах"; setOnClickListener { declarationDraft=declaration.text.toString(); prefs.edit().putString("declaration",declarationDraft).apply(); Toast.makeText(this@MainActivity,"Хадгаллаа",Toast.LENGTH_SHORT).show() } })
         }
         val query = search.text.toString().trim().lowercase()
         val items = load().filter { (query.isEmpty() || it.title.lowercase().contains(query) || it.category.lowercase().contains(query)) && (filter=="Бүгд" || (filter=="Биелсэн" && it.done) || (filter=="Хүлээгдэж буй" && !it.done)) }
