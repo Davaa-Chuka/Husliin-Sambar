@@ -42,10 +42,10 @@ class MainActivity : Activity() {
         "Өөрийгөө урамшуулах" to "Жижиг амжилтаа тэмдэглэ. Өөртөө тохирсон эрүүл урамшуулал өгч, амралт болон эрч хүчээ хамгаал. Бусадтай бус, өмнөх өөртэйгөө харьцуул.",
         "Үйлдлээ эхлүүлэх" to "Төгс мөчийг хүлээх хэрэггүй. Өнөөдөр 5 минутын дотор хийж болох эхний алхмаа сонгоод хий. Хүсэл бодит болох эхлэл нь тогтмол үйлдэл юм."
     )
-    private val green = 0xFF12392E.toInt()
-    private val gold = 0xFFC7A45B.toInt()
-    private val cream = 0xFFF6F1E7.toInt()
-    private val muted = 0xFF777266.toInt()
+    private val green = 0xFFE9E4FF.toInt()
+    private val gold = 0xFFFFD36A.toInt()
+    private val cream = 0xFF080A1B.toInt()
+    private val muted = 0xFFB8B5D0.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -180,8 +180,8 @@ class MainActivity : Activity() {
     }
     private fun buildScreen() {
         val root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(cream); setPadding(18,18,18,12) }
-        root.addView(TextView(this).apply { text="✦  ХҮСЛИЙН САМБАР"; textSize=25f; setTextColor(green); typeface=Typeface.create("serif",Typeface.BOLD); gravity=Gravity.CENTER; setPadding(0,12,0,3) })
-        root.addView(TextView(this).apply { text="Мөрөөдлөө мэдэр. Зорилгоо бүтээ."; textSize=14f; setTextColor(muted); gravity=Gravity.CENTER; setPadding(0,0,0,15) })
+        root.addView(TextView(this).apply { text="🌸  ХҮСЛИЙН САМБАР"; textSize=25f; setTextColor(green); typeface=Typeface.create("serif",Typeface.BOLD); gravity=Gravity.CENTER; setPadding(0,12,0,3) })
+        root.addView(TextView(this).apply { text="Мөрөөдлөө төлөвлө • Үйлдлээрээ бүтээ • Баярлалаа"; textSize=14f; setTextColor(muted); gravity=Gravity.CENTER; setPadding(0,0,0,15) })
         val tabs = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
         listOf("Бүгд", "Хүслийн самбар", "16 хичээл", "Мөрөөдлийн самбар").forEachIndexed { i, label ->
             val b = Button(this).apply { text=label; textSize=11f; setOnClickListener { tab=i; render() } }
@@ -216,7 +216,7 @@ class MainActivity : Activity() {
             list.addView(TextView(this).apply { text = "✦  МИНИЙ МӨРӨӨДЛИЙН САМБАР"; textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(6,18,6,12) })
             if (dreams.isEmpty()) list.addView(TextView(this).apply { text = "Энд таны хүсэл, зорилго, мөрөөдлийн зургууд харагдана. Эхлээд хүсэл нэмээрэй."; setTextColor(muted); textSize = 15f; setPadding(12,20,12,20) })
             dreams.forEach { w ->
-                val tile = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12,12,12,12); setBackgroundColor(0xFFFFFFFF.toInt()) }
+                val tile = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12,12,12,12); setBackgroundColor(0xFF171A35.toInt()) }
                 val photos = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 w.imageUris.take(5).forEach { uri ->
                     val image = ImageView(this).apply { setImageURI(android.net.Uri.parse(uri)); scaleType = ImageView.ScaleType.CENTER_CROP }
@@ -234,7 +234,7 @@ class MainActivity : Activity() {
             val done = readLessons
             list.addView(TextView(this).apply { text="✧ 16 ХИЧЭЭЛ  •  ${done.size}/16 уншсан"; textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(green); setPadding(8,18,8,12) })
             lessons.forEachIndexed { index, lesson ->
-                val row = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(14,12,14,12); setBackgroundColor(-1) }
+                val row = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(14,12,14,12); setBackgroundColor(0xFF171A35.toInt()) }
                 row.addView(TextView(this).apply { text="${if(done.contains(index.toString())) "✓" else "${index+1}."}  ${lesson.first}"; textSize=16f; setTextColor(green); typeface=Typeface.DEFAULT_BOLD })
                 row.addView(TextView(this).apply { text=lesson.second.take(105)+"…"; textSize=13f; setTextColor(muted); setPadding(0,5,0,0) })
                 row.setOnClickListener {
