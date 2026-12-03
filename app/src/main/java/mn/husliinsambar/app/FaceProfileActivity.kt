@@ -1,7 +1,7 @@
 package mn.husliinsambar.app
 
 import android.Manifest
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Button
@@ -24,7 +24,7 @@ import java.io.File
 import java.util.concurrent.Executors
 import org.json.JSONArray
 
-class FaceProfileActivity : Activity() {
+class FaceProfileActivity : ComponentActivity() {
     private lateinit var preview: PreviewView
     private lateinit var guide: TextView
     private lateinit var status: TextView
