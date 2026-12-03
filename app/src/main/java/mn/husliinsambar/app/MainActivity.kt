@@ -276,7 +276,7 @@ class MainActivity : Activity() {
             AlertDialog.Builder(this).setTitle("Давтах өдрөө сонго (сонгохгүй бол нэг удаа)")
                 .setMultiChoiceItems(dayNames,selected) { _, which, checked -> selected[which] = checked }
                 .setNegativeButton("Буцах",null).setPositiveButton("Хадгалах") { _,_ ->
-                    val days = selected.mapIndexedNotNull { index, checked -> if (checked) index + 1 else null }
+                    val days = selected.indices.filter { index -> selected[index] }.map { index -> index + 1 }
                     val alarms=getAlarms()
                     val item=WishAlarm(existing?.id ?: (System.currentTimeMillis()%Int.MAX_VALUE).toInt(),wish,h,m,true,days)
                     if(existing==null) alarms.add(item) else { val ix=alarms.indexOfFirst{it.id==existing.id}; if(ix>=0) alarms[ix]=item }
