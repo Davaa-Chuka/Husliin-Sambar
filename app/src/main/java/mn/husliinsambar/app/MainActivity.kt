@@ -99,7 +99,24 @@ class MainActivity : Activity() {
     private fun renderList() {
         list.removeAllViews()
         if (tab == 2) {
-            list.addView(TextView(this).apply { text="✧ 16 ХИЧЭЭЛ\n\nЭнэ хэсгийн бүрэн эхийг өмнөх эх хувилбараас нэмж оруулах шатандаа явж байна."; textSize=17f; setTextColor(green); setPadding(16,24,16,24) })
+            val done = readLessons
+            list.addView(TextView(this).apply { text="✧ 16 ХИЧЭЭЛ  •  ${done.size}/16 уншсан"; textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(green); setPadding(8,18,8,12) })
+            lessons.forEachIndexed { index, lesson ->
+                val row = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(14,12,14,12); setBackgroundColor(-1) }
+                row.addView(TextView(this).apply { text="${if(done.contains(index.toString())) "✓" else "${index+1}."}  ${lesson.first}"; textSize=16f; setTextColor(green); typeface=Typeface.DEFAULT_BOLD })
+                row.addView(TextView(this).apply { text=lesson.second.take(105)+"…"; textSize=13f; setTextColor(muted); setPadding(0,5,0,0) })
+                row.setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity).setTitle("${index+1}. ${lesson.first}").setMessage(lesson.second)
+                        .setNegativeButton("Хаах",null)
+                        .setPositiveButton(if(done.contains(index.toString())) "Уншсаныг буцаах" else "Уншлаа") { _, _ ->
+                            val updated=readLessons.toMutableSet()
+                            if(updated.contains(index.toString())) updated.remove(index.toString()) else updated.add(index.toString())
+                            prefs.edit().putStringSet("read_lessons",updated).apply()
+                            renderList()
+                        }.show()
+                }
+                val lp=LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,7,0,0); list.addView(row,lp)
+            }
             return
         }
         if (tab == 1) {
