@@ -23,7 +23,15 @@ class AlarmReceiver : BroadcastReceiver() {
   nm.notify(alarmId,n)
   if(saved != null && saved.optBoolean("enabled",true)) {
    val repeat=saved.optJSONArray("repeatDays")
-   if(repeat != null && repeat.length()>0) {
+   if(repeat == null || repeat.length() == 0) {
+    // A one-time alarm is consumed after it fires, so reboot restoration cannot ring it again.
+    saved.put("enabled", false)
+    for(i in 0 until alarms.length()) {
+     val item=alarms.optJSONObject(i)
+     if(item?.optInt("id")==alarmId) { alarms.put(i, saved); break }
+    }
+    prefs.edit().putString("alarms_json", alarms.toString()).apply()
+   } else {
     val days=(0 until repeat.length()).map { repeat.optInt(it) }
     val calendar=Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY,saved!!.optInt("hour")); set(Calendar.MINUTE,saved!!.optInt("minute")); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }
     val now=Calendar.getInstance()
@@ -36,6 +44,7 @@ class AlarmReceiver : BroadcastReceiver() {
     val nextPi=PendingIntent.getBroadcast(context,alarmId,nextIntent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     if(Build.VERSION.SDK_INT>=31 && !am.canScheduleExactAlarms()) return
     if(Build.VERSION.SDK_INT>=23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,calendar.timeInMillis,nextPi) else am.setExact(AlarmManager.RTC_WAKEUP,calendar.timeInMillis,nextPi)
+   }
    }
   }
  }
