@@ -30,15 +30,22 @@ class AlarmReceiver : BroadcastReceiver() {
    if (item?.optInt("id") == alarmId) { saved = item; break }
   }
 
-  // Every wish receives its own set of 12 tailored gratitude lines. Show only 3 per reminder.
-  val gratitudeLines = buildGratitudeSet(wish)
-  val rotationKey = "gratitude_rotation_${wish.hashCode()}"
-  val start = ((prefs.getInt(rotationKey, 0) % gratitudeLines.size) / 3) * 3
-  val shown = (0..2).map { gratitudeLines[(start + it) % gratitudeLines.size] }
-  prefs.edit().putInt(rotationKey, (start + 3) % gratitudeLines.size).apply()
-  val affirmation = "Баярлалаа.\n" + wish.trim().trimEnd('.', '!', '?') +
-   ".\n" + shown.joinToString("\n") { "$it Баярлалаа." } +
-   "\nБаярлалаа, баярлалаа, баярлалаа."
+  // Use a user-written alarm message when provided; otherwise rotate tailored gratitude lines.
+  val customGratitude = saved?.optString("gratitude")?.trim().orEmpty()
+   .ifBlank { intent.getStringExtra("gratitude")?.trim().orEmpty() }
+  val affirmation = if (customGratitude.isNotBlank()) {
+   "Баярлалаа.\n" + wish.trim().trimEnd('.', '!', '?') +
+    ".\n" + customGratitude + "\nБаярлалаа, баярлалаа, баярлалаа."
+  } else {
+   val gratitudeLines = buildGratitudeSet(wish)
+   val rotationKey = "gratitude_rotation_${wish.hashCode()}"
+   val start = ((prefs.getInt(rotationKey, 0) % gratitudeLines.size) / 3) * 3
+   val shown = (0..2).map { gratitudeLines[(start + it) % gratitudeLines.size] }
+   prefs.edit().putInt(rotationKey, (start + 3) % gratitudeLines.size).apply()
+   "Баярлалаа.\n" + wish.trim().trimEnd('.', '!', '?') +
+    ".\n" + shown.joinToString("\n") { "$it Баярлалаа." } +
+    "\nБаярлалаа, баярлалаа, баярлалаа."
+  }
   val imageUri = findWishImage(context, wish)
   val channel = "wish_alarm"
   val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -96,7 +103,8 @@ class AlarmReceiver : BroadcastReceiver() {
      if (test.get(Calendar.DAY_OF_WEEK) in days) { calendar.timeInMillis = test.timeInMillis; break }
     }
     val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    val nextIntent = Intent(context, AlarmReceiver::class.java).putExtra("wish", wish).putExtra("alarmId", alarmId)
+    val nextIntent = Intent(context, AlarmReceiver::class.java).putExtra("wish", wish)
+     .putExtra("gratitude", saved.optString("gratitude")).putExtra("alarmId", alarmId)
     val nextPi = PendingIntent.getBroadcast(context, alarmId, nextIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) return
     if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, nextPi)
