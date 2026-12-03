@@ -60,7 +60,21 @@ class MainActivity : Activity() {
         val raw = prefs.getString("wishes_json", null)
         if (raw == null) {
             val old = prefs.getString("wishes", "") ?: ""
-            return old.split("\\n").filter { it.isNotBlank() }.map { Wish(System.nanoTime(), it, "Бусад", "Тодорхойгүй", "", false) }.toMutableList()
+            val legacy = old.split("\\n").filter { it.isNotBlank() }.map { Wish(System.nanoTime(), it, "Бусад", "Тодорхойгүй", "", false) }.toMutableList()
+            if (legacy.isNotEmpty()) return legacy
+            val starter = listOf(
+                Wish(2026120401L, "Ханьдаа 5,000,000 төгрөг шилжүүлсэндээ баярлалаа", "Гэр бүл", "Ойрын хугацаанд", "Хайртай хүнтэйгээ санхүүгийн дэмжлэгээ хуваалцаж байгаадаа баяртай байна.", false, goal="Ханьдаа 5,000,000₮-ийн дэмжлэг үзүүлэх.", plan="Орлого, зайлшгүй зардлаа тооцоолж, шилжүүлгийн мөнгөө тусад нь бэлдэх.", nextAction="Шилжүүлэх боломжтой мөнгөө төсөвтөө тэмдэглэх.", gratitude="Ханьдаа тусалж, хамтын амьдралаа дэмжих боломждоо баярлалаа. Бид бие биедээ түшиг болж чаддагтаа талархаж байна."),
+                Wish(2026120402L, "Бөндөөлийн 500,000 төгрөгийг өгсөндөө баярлалаа", "Санхүү", "Ойрын хугацаанд", "Амлалтаа биелүүлж, сэтгэл амар байгаадаа баяртай байна.", false, goal="Бөндөөлийн 500,000₮-ийн төлбөрийг барагдуулах.", plan="Төлбөрийн хугацаа, боломжит мөнгөө нягталж, төлөлтөө баталгаажуулах.", nextAction="Төлбөрийн мэдээллээ шалгах.", gratitude="Өөрийн үүрэг амлалтаа биелүүлэх боломждоо баярлалаа. Санхүүгийн асуудлаа нэг нэгээр нь цэгцэлж байгаадаа талархаж байна."),
+                Wish(2026120403L, "PayOn-ы хугацаа хэтэрсэн зээлээ бүрэн хаасандаа баярлалаа", "Санхүү", "Ойрын хугацаанд", "Өр төлбөрөө цэгцэлж, санаа амар байгаадаа баяртай байна.", false, goal="PayOn дахь хугацаа хэтэрсэн зээлээ бүрэн төлж хаах.", plan="Үлдэгдэл, нэмэгдэл төлбөрийг албан ёсоор лавлаж, төлөлтийн баримтаа хадгалах.", nextAction="Зээлийн эцсийн үлдэгдлээ шалгах.", gratitude="Өр төлбөрөө хариуцлагатайгаар барагдуулах хүч, боломждоо баярлалаа. Санхүүгийн эрх чөлөөндөө нэг алхам ойртож байгаадаа талархаж байна."),
+                Wish(2026120404L, "Машиныхаа төлбөрийг бүрэн төлж, эхнэрийнхээ нэр дээр шилжүүлсэндээ баярлалаа", "Гэр бүл", "Ойрын хугацаанд", "Бид хоёрын хамтын хөрөнгө болсон машиндаа баяртай байна.", false, goal="Машины төлбөрийг бүрэн дуусгаж, өмчлөх эрхийн шилжүүлгийг албан ёсоор баталгаажуулах.", plan="Үлдэгдэл төлбөр, гэрчилгээ болон шилжүүлгийн бичиг баримтыг шалгах.", nextAction="Төлбөрийн үлдэгдэл, шилжүүлгийн шаардлагыг лавлах.", gratitude="Бидний хамтын хөдөлмөрөөр машинтай болж, гэр бүлийнхээ хөрөнгийг баталгаажуулах боломждоо баярлалаа. Ханьтайгаа нэг зорилгын төлөө зүтгэж байгаадаа талархаж байна."),
+                Wish(2026120405L, "Хоёр банкны дансандаа нийт 48,234,000 төгрөгийн хуримтлалтай болсондоо баярлалаа", "Санхүү", "Урт хугацаанд", "Хуримтлалаа өсгөж, санхүүгийн нөөцтэй болж байгаадаа тайван байна.", false, goal="Банкны хуримтлалын зорилтот хэмжээндээ хүрч, нөөц мөнгөө тогтвортой хадгалах.", plan="Орлого, зарлагаа бүртгэж, хуримтлалын тусгай төсөв гаргах.", nextAction="Сарын хуримтлалын хэмжээгээ тогтоох.", gratitude="Хөдөлмөрлөж олсон орлогоо хуримтлуулах боломждоо баярлалаа. Мөнгөө ухаалгаар удирдаж, гэр бүлийнхээ ирээдүйг баталгаажуулж байгаадаа талархаж байна."),
+                Wish(2026120406L, "Binance дансандаа 10,000 USDT-ийн зорилтот үлдэгдэлтэй болсондоо баярлалаа", "Санхүү", "Урт хугацаанд", "Санхүүгийн зорилгоо төлөвлөгөөтэй хэрэгжүүлж байгаадаа итгэлтэй байна.", false, goal="Binance дансны хөрөнгийн зорилтот хэмжээг 10,000 USDT болгох.", plan="Эрсдэлээ хязгаарлаж, хөрөнгийн бүртгэл болон аюулгүй байдлаа тогтмол шалгах.", nextAction="Хөрөнгийн зорилго, эрсдэлийн хязгаараа бичих.", gratitude="Санхүүгийн мэдлэгээ нэмэгдүүлж, эрсдэлээ ойлгон шийдвэр гаргах боломждоо баярлалаа. Тэвчээртэй, хариуцлагатай байж чаддагтаа талархаж байна."),
+                Wish(2026120407L, "Pocket Option-д зориулсан 2,000 ам.долларын тусдаа арилжааны төсөвтэй болсондоо баярлалаа", "Санхүү", "Урт хугацаанд", "Суралцаж, сахилга баттай байх зорилгоо санаж байна.", false, goal="Арилжаанд ашиглах 2,000 ам.долларын тусдаа төсвийн зорилгод хүрэх.", plan="Зөвхөн алдаж болох хэмжээндээ багтааж, зээлсэн мөнгө ашиглахгүй, арилжааны тэмдэглэл хөтлөх.", nextAction="Эрсдэлийн дээд хязгаар болон зогсох дүрмээ бичих.", gratitude="Суралцах, туршлага хуримтлуулах боломждоо баярлалаа. Би яаралгүй, эрсдэлээ хянаж, мөнгөө хамгаалсан шийдвэр гаргахыг эрхэмлэж байгаадаа талархаж байна."),
+                Wish(2026120408L, "Ханьдаа iPhone 17 бэлэглэсэндээ баярлалаа", "Гэр бүл", "Ойрын хугацаанд", "Хайртай хүнээ баярлуулж, инээмсэглэлийг нь харах сайхан байна.", false, goal="Ханьдаа iPhone 17 бэлэглэж баярлуулах.", plan="Төсөвтөө тохируулан худалдан авалт, баталгаа болон дагалдах хэрэгслийг шалгах.", nextAction="Бэлгийнхээ төлөвлөгөө, төсвийг баталгаажуулах.", gratitude="Ханьдаа баяр баясгалан бэлэглэх боломждоо баярлалаа. Бидний хайр, халамж, хамтдаа бүтээж буй дурсамж бүрт талархаж байна.")
+            )
+            prefs.edit().putString("declaration", "Миний зорилго биелсэн. Баярлалаа, баярлалаа, баярлалаа. Би хүсэл мөрөөдлөө бодит төлөвлөгөө, өдөр тутмын үйлдлээр бүтээж байна.").apply()
+            save(starter)
+            return starter.toMutableList()
         }
         val arr = JSONArray(raw)
         val out = mutableListOf<Wish>()
@@ -119,7 +133,7 @@ class MainActivity : Activity() {
             dreams.forEach { w ->
                 val tile = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12,12,12,12); setBackgroundColor(0xFFFFFFFF.toInt()) }
                 val photos = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                w.imageUris.take(3).forEach { uri ->
+                w.imageUris.take(5).forEach { uri ->
                     val image = ImageView(this).apply { setImageURI(android.net.Uri.parse(uri)); scaleType = ImageView.ScaleType.CENTER_CROP }
                     photos.addView(image, LinearLayout.LayoutParams(0, 130, 1f).apply { setMargins(3,3,3,8) })
                 }
@@ -220,8 +234,8 @@ class MainActivity : Activity() {
         val nextAction=EditText(this).apply { hint="Одоо хийх дараагийн жижиг алхам"; setText(old?.nextAction ?: "") }
         val gratitude=EditText(this).apply { hint="Хоосон үлдээвэл хүсэлтэй холбоотой олон талархлын үг ээлжлэн гарна"; setText(old?.gratitude ?: ""); minLines=2 }
         editingImageUris = (old?.imageUris ?: emptyList()).toMutableList()
-        imageStatusView = TextView(this).apply { text = "Зураг: ${editingImageUris.size}/3"; setTextColor(green); setPadding(0,8,0,4) }
-        val pickImages = Button(this).apply { text = "Зураг сонгох (3 хүртэл)"; setOnClickListener {
+        imageStatusView = TextView(this).apply { text = "Зураг: ${editingImageUris.size}/5"; setTextColor(green); setPadding(0,8,0,4) }
+        val pickImages = Button(this).apply { text = "Зураг сонгох (5 хүртэл)"; setOnClickListener {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"; putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true) }
             startActivityForResult(intent, imagePickerRequest)
         } }
@@ -336,12 +350,12 @@ class MainActivity : Activity() {
             for (i in 0 until clip.itemCount) chosen.add(clip.getItemAt(i).uri)
         } ?: data.data?.let { chosen.add(it) }
         editingImageUris.clear()
-        chosen.distinct().take(3).forEach { uri ->
+        chosen.distinct().take(5).forEach { uri ->
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             editingImageUris.add(uri.toString())
         }
         imageStatusView?.text = "Зураг: ${editingImageUris.size}/3"
-        if (chosen.size > 3) Toast.makeText(this, "Эхний 3 зургийг сонголоо.", Toast.LENGTH_SHORT).show()
+        if (chosen.size > 5) Toast.makeText(this, "Эхний 5 зургийг сонголоо.", Toast.LENGTH_SHORT).show()
     }
 
     private val backupExportRequest = 5101
