@@ -88,7 +88,7 @@ class FaceProfileActivity : Activity() {
             }
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, previewUseCase, captureUseCase, analysis)
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, listOf(previewUseCase, captureUseCase, analysis))
                 status.text="Нүүрээ хүрээний голд байрлуулж, зааврын дагуу аажуухан хөдөлгөнө үү."
             } catch (e: Exception) { status.text="Камер нээж чадсангүй: ${e.localizedMessage}" }
         }, ContextCompat.getMainExecutor(this))
