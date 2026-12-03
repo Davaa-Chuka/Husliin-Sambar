@@ -127,17 +127,23 @@ class AlarmReceiver : BroadcastReceiver() {
   }
  }
 
- private fun findWishImage(context: Context, title: String): String? = try {
-  val wishes = JSONArray(context.getSharedPreferences("wishboard", Context.MODE_PRIVATE).getString("wishes_json", "[]"))
-  for (i in 0 until wishes.length()) {
-   val item = wishes.optJSONObject(i) ?: continue
-   if (item.optString("title") == title) {
-    val images = item.optJSONArray("imageUris")
-    if (images != null && images.length() > 0) return images.optString(0).takeIf { it.isNotBlank() }
+ private fun findWishImage(context: Context, title: String): String? {
+  return try {
+   val wishes = JSONArray(context.getSharedPreferences("wishboard", Context.MODE_PRIVATE).getString("wishes_json", "[]"))
+   var result: String? = null
+   for (i in 0 until wishes.length()) {
+    val item = wishes.optJSONObject(i) ?: continue
+    if (item.optString("title") == title) {
+     val images = item.optJSONArray("imageUris")
+     if (images != null && images.length() > 0) {
+      result = images.optString(0).takeIf { it.isNotBlank() }
+      break
+     }
+    }
    }
-  }
-  null
- } catch (_: Exception) { null }
+   result
+  } catch (_: Exception) { null }
+ }
 
  companion object {
   const val ACTION_DISMISS = "mn.husliinsambar.app.ACTION_DISMISS_WISH_NOTICE"
