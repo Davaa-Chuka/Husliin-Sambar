@@ -253,7 +253,7 @@ class MainActivity : Activity() {
             card.addView(Button(this).apply { text="Алхамуудаа шинэчлэх / өөрчлөх"; textSize=10f; setOnClickListener { editWish(w) } })
             if (w.imageUris.isNotEmpty()) {
                 val gallery = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                w.imageUris.take(3).forEach { uriText ->
+                w.imageUris.take(5).forEach { uriText ->
                     val photo = ImageView(this).apply { setImageURI(android.net.Uri.parse(uriText)); scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = w.title }
                     val params = LinearLayout.LayoutParams(112, 112); params.setMargins(0, 4, 8, 8); gallery.addView(photo, params)
                 }
@@ -315,7 +315,7 @@ class MainActivity : Activity() {
             val name=title.text.toString().trim()
             if(name.isNotEmpty()) {
                 val all=load()
-                val item=Wish(old?.id ?: System.currentTimeMillis(),name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(3).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString(), gratitude.text.toString(), old?.actionSteps ?: emptyList(), old?.completedSteps ?: emptyList())
+                val item=Wish(old?.id ?: System.currentTimeMillis(),name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(5).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString(), gratitude.text.toString(), old?.actionSteps ?: emptyList(), old?.completedSteps ?: emptyList())
                 if(old==null) all.add(item) else { val idx=all.indexOfFirst{it.id==old.id}; if(idx>=0) all[idx]=item }
                 save(all); renderList()
             }
@@ -423,7 +423,7 @@ class MainActivity : Activity() {
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             editingImageUris.add(uri.toString())
         }
-        imageStatusView?.text = "Зураг: ${editingImageUris.size}/3"
+        imageStatusView?.text = "Зураг: ${editingImageUris.size}/5"
         if (chosen.size > 5) Toast.makeText(this, "Эхний 5 зургийг сонголоо.", Toast.LENGTH_SHORT).show()
     }
 
