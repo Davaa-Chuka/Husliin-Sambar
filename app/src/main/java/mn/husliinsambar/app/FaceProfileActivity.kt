@@ -70,7 +70,8 @@ class FaceProfileActivity : Activity() {
         providerFuture.addListener({
             val provider = providerFuture.get()
             val previewUseCase = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
-            imageCapture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+            val captureUseCase = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+            imageCapture = captureUseCase
             val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
             analysis.setAnalyzer(executor) { proxy ->
                 val media = proxy.image
@@ -87,7 +88,7 @@ class FaceProfileActivity : Activity() {
             }
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, *arrayOf(previewUseCase, imageCapture!!, analysis))
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, previewUseCase, captureUseCase, analysis)
                 status.text="Нүүрээ хүрээний голд байрлуулж, зааврын дагуу аажуухан хөдөлгөнө үү."
             } catch (e: Exception) { status.text="Камер нээж чадсангүй: ${e.localizedMessage}" }
         }, ContextCompat.getMainExecutor(this))
