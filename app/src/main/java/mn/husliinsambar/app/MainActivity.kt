@@ -202,7 +202,7 @@ class MainActivity : Activity() {
         val goal=EditText(this).apply { hint="Энэ хүслийн хүрэх зорилго"; setText(old?.goal ?: ""); minLines=2 }
         val plan=EditText(this).apply { hint="Зорилгод хүрэх төлөвлөгөө"; setText(old?.plan ?: ""); minLines=2 }
         val nextAction=EditText(this).apply { hint="Одоо хийх дараагийн жижиг алхам"; setText(old?.nextAction ?: "") }
-        val gratitude=EditText(this).apply { hint="Сэрүүлэг дээр гарах талархлын үг"; setText(old?.gratitude ?: "Би өнөөдрийн боломждоо талархаж байна."); minLines=2 }
+        val gratitude=EditText(this).apply { hint="Хоосон үлдээвэл хүсэлтэй холбоотой олон талархлын үг ээлжлэн гарна"; setText(old?.gratitude ?: ""); minLines=2 }
         editingImageUris = (old?.imageUris ?: emptyList()).toMutableList()
         imageStatusView = TextView(this).apply { text = "Зураг: ${editingImageUris.size}/3"; setTextColor(green); setPadding(0,8,0,4) }
         val pickImages = Button(this).apply { text = "Зураг сонгох (3 хүртэл)"; setOnClickListener {
@@ -366,7 +366,7 @@ class MainActivity : Activity() {
         val arr = JSONArray(prefs.getString("alarms_json", "[]"))
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
-            WishAlarm(o.optInt("id"), o.optString("wish"), o.optInt("hour"), o.optInt("minute"), o.optBoolean("enabled", true), (0 until (o.optJSONArray("repeatDays")?.length() ?: 0)).mapNotNull { j -> o.optJSONArray("repeatDays")?.optInt(j) })
+            WishAlarm(o.optInt("id"), o.optString("wish"), o.optInt("hour"), o.optInt("minute"), o.optBoolean("enabled", true), (0 until (o.optJSONArray("repeatDays")?.length() ?: 0)).mapNotNull { j -> o.optJSONArray("repeatDays")?.optInt(j) }, o.optString("gratitude"))
         }.toMutableList()
     }
     private fun saveAlarms(items: List<WishAlarm>) {
