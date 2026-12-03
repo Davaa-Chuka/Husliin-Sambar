@@ -175,7 +175,19 @@ class MainActivity : Activity() {
             val actions=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
             actions.addView(Button(this).apply { text=if(w.done) "Буцаах" else "Биелсэн"; textSize=10f; setOnClickListener { save(load().map { if(it.id==w.id) it.copy(done=!it.done) else it }); renderList() } })
             actions.addView(Button(this).apply { text="Засах"; textSize=10f; setOnClickListener { editWish(w) } })
-            actions.addView(Button(this).apply { text="Устгах"; textSize=10f; setOnClickListener { AlertDialog.Builder(this@MainActivity).setMessage("Энэ хүслийг устгах уу?").setNegativeButton("Болих",null).setPositiveButton("Устгах"){_,_->save(load().filterNot{it.id==w.id});renderList()}.show() } })
+            actions.addView(Button(this).apply { text="Устгах"; textSize=10f; setOnClickListener { AlertDialog.Builder(this@MainActivity).setMessage("Энэ хүслийг устгах уу? Холбогдсон сэрүүлгүүд мөн устна.").setNegativeButton("Болих",null).setPositiveButton("Устгах"){_,_->
+                save(load().filterNot{it.id==w.id})
+                val alarms = getAlarms()
+                val removed = alarms.filter { it.wish == w.title }
+                val manager = getSystemService(ALARM_SERVICE) as AlarmManager
+                removed.forEach { alarm ->
+                    val alarmIntent = Intent(this@MainActivity, AlarmReceiver::class.java)
+                    val pending = PendingIntent.getBroadcast(this@MainActivity, alarm.id, alarmIntent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+                    if (pending != null) manager.cancel(pending)
+                }
+                saveAlarms(alarms.filterNot { it.wish == w.title })
+                renderList()
+            }.show() } })
             actions.addView(Button(this).apply { text="Google"; textSize=10f; setOnClickListener { openIdeaSearch("https://www.google.com/search?q=", w.title) } })
             actions.addView(Button(this).apply { text="YouTube"; textSize=10f; setOnClickListener { openIdeaSearch("https://www.youtube.com/results?search_query=", w.title) } })
             card.addView(actions)
