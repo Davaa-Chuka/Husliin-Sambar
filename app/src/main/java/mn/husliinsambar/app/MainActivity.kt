@@ -13,7 +13,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class MainActivity : Activity() {
-    data class Wish(val id: Long, val title: String, val category: String, val timeline: String, val feeling: String, val done: Boolean, val imageUris: List<String> = emptyList(), val goal: String = "", val plan: String = "", val nextAction: String = "", val gratitude: String = "")
+    data class Wish(val id: Long, val title: String, val category: String, val timeline: String, val feeling: String, val done: Boolean, val imageUris: List<String> = emptyList(), val goal: String = "", val plan: String = "", val nextAction: String = "", val gratitude: String = "", val actionSteps: List<String> = emptyList(), val completedSteps: List<Int> = emptyList())
     private val prefs by lazy { getSharedPreferences("wishboard", MODE_PRIVATE) }
     private lateinit var list: LinearLayout
     private lateinit var search: EditText
@@ -99,12 +99,12 @@ class MainActivity : Activity() {
         }
         if (migrated) save((0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
-            Wish(o.optLong("id"), o.optString("title"), o.optString("category", "Бусад"), o.optString("timeline", "Тодорхойгүй"), o.optString("feeling"), o.optBoolean("done"), (0 until o.optJSONArray("imageUris")?.length().orZero()).mapNotNull { j -> o.optJSONArray("imageUris")?.optString(j) }, o.optString("goal"), o.optString("plan"), o.optString("nextAction"), o.optString("gratitude"))
+            Wish(o.optLong("id"), o.optString("title"), o.optString("category", "Бусад"), o.optString("timeline", "Тодорхойгүй"), o.optString("feeling"), o.optBoolean("done"), (0 until o.optJSONArray("imageUris")?.length().orZero()).mapNotNull { j -> o.optJSONArray("imageUris")?.optString(j) }, o.optString("goal"), o.optString("plan"), o.optString("nextAction"), o.optString("gratitude"), (0 until o.optJSONArray("actionSteps")?.length().orZero()).mapNotNull { j -> o.optJSONArray("actionSteps")?.optString(j) }, (0 until o.optJSONArray("completedSteps")?.length().orZero()).mapNotNull { j -> o.optJSONArray("completedSteps")?.optInt(j) })
         })
         val out = mutableListOf<Wish>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            out.add(Wish(o.optLong("id"), o.optString("title"), o.optString("category", "Бусад"), o.optString("timeline", "Тодорхойгүй"), o.optString("feeling"), o.optBoolean("done"), (0 until o.optJSONArray("imageUris")?.length().orZero()).mapNotNull { j -> o.optJSONArray("imageUris")?.optString(j) }, o.optString("goal"), o.optString("plan"), o.optString("nextAction"), o.optString("gratitude")))
+            out.add(Wish(o.optLong("id"), o.optString("title"), o.optString("category", "Бусад"), o.optString("timeline", "Тодорхойгүй"), o.optString("feeling"), o.optBoolean("done"), (0 until o.optJSONArray("imageUris")?.length().orZero()).mapNotNull { j -> o.optJSONArray("imageUris")?.optString(j) }, o.optString("goal"), o.optString("plan"), o.optString("nextAction"), o.optString("gratitude"), (0 until o.optJSONArray("actionSteps")?.length().orZero()).mapNotNull { j -> o.optJSONArray("actionSteps")?.optString(j) }, (0 until o.optJSONArray("completedSteps")?.length().orZero()).mapNotNull { j -> o.optJSONArray("completedSteps")?.optInt(j) })
         }
         return out
     }
@@ -112,11 +112,38 @@ class MainActivity : Activity() {
     private fun save(items: List<Wish>) {
         val arr = JSONArray()
         items.forEach { w ->
-            arr.put(JSONObject().put("id", w.id).put("title", w.title).put("category", w.category).put("timeline", w.timeline).put("feeling", w.feeling).put("done", w.done).put("imageUris", JSONArray(w.imageUris)).put("goal", w.goal).put("plan", w.plan).put("nextAction", w.nextAction).put("gratitude", w.gratitude))
+            arr.put(JSONObject().put("id", w.id).put("title", w.title).put("category", w.category).put("timeline", w.timeline).put("feeling", w.feeling).put("done", w.done).put("imageUris", JSONArray(w.imageUris)).put("goal", w.goal).put("plan", w.plan).put("nextAction", w.nextAction).put("gratitude", w.gratitude).put("actionSteps", JSONArray(w.actionSteps)).put("completedSteps", JSONArray(w.completedSteps)))
         }
         prefs.edit().putString("wishes_json", arr.toString()).apply()
     }
 
+
+    private fun suggestedActionSteps(w: Wish): List<String> {
+        if (w.actionSteps.isNotEmpty()) return w.actionSteps
+        return when (w.id) {
+            2026120401L -> listOf("Ханьтайгаа 5 сая төгрөгийн дэмжлэгийн зорилго, хугацаагаа ярилцах.", "Сарын орлого, зайлшгүй зардлаа бичиж, үлдэх мөнгөө тооцох.", "Шилжүүлэх мөнгийг өдөр тутмын зардлаас тусад нь хуримтлуулах.", "Шилжүүлгийн өмнө дансны мэдээллийг ханьтайгаа нягтлах.", "5,000,000₮-ийг шилжүүлж, баримтаа хадгалах.")
+            2026120402L -> listOf("Бөндөөлийн төлбөрийн мэдээлэл, хугацааг дахин нягтлах.", "500,000₮-ийг төсөвтөө тусгаж, шаардлагатай зардлаа тооцох.", "Төлбөр хийх мөнгөө бэлдэх.", "Мөнгө шилжүүлэх эсвэл биечлэн өгөх аргаа тохирох.", "500,000₮-ийг өгч, хүлээн авсныг баталгаажуулах.")
+            2026120403L -> listOf("PayOn апп эсвэл албан ёсны сувгаар зээлийн үлдэгдлээ шалгах.", "Хүү, нэмэгдэл төлбөр, хаалтын дүнг лавлах.", "Төлөх боломжтой мөнгөө төсөвтэйгөө тулгах.", "Зээлээ төлж, хаалтын баримт авах.", "Зээл бүрэн хаагдсан эсэхийг апп/албан ёсны сувгаар дахин баталгаажуулах.")
+            2026120404L -> listOf("Машины зээлийн болон төлбөрийн яг үлдэгдлийг лавлах.", "Үлдэгдэл төлбөрөө төлөх хугацаа, эх үүсвэрээ төлөвлөх.", "Төлбөрөө хийж, төлсөн баримтаа авах.", "Өмчлөл шилжүүлэхэд шаардлагатай бичиг баримтыг холбогдох байгууллагаас лавлах.", "Эвшинхоролын нэр дээр шилжүүлгийг дуусгаж, гэрчилгээ/бүртгэлээ шалгах.")
+            2026120405L -> listOf("Хоёр дансны одоогийн үлдэгдлээ банкны апп дээрээс шалгах.", "Нийт 48,234,000₮ зорилгоо сарын хуримтлалын хэмжээнд хуваах.", "Орлого, тогтмол зардлаа долоо хоног бүр тэмдэглэх.", "Хуримтлалын мөнгийг тусдаа байлгаж, автомат шилжүүлэг тохируулах боломжийг шалгах.", "Сар бүр үлдэгдлээ шалгаж, зорилтот дүнд хүрснээ баталгаажуулах.")
+            2026120406L -> listOf("Binance дансны хамгаалалт, хоёр шатлалт баталгаажуулалтаа шалгах.", "10,000 USDT зорилгоо хугацаа болон бодит хуримтлалын төлөвлөгөөнд хуваах.", "Алдаж болох хэмжээнээс хэтрэхгүй хөрөнгийн хязгаараа тогтоох.", "Хөрөнгө, орлого, зарлагаа тогтмол бүртгэх; баталгаагүй өгөөж амлалтаас зайлсхийх.", "Үлдэгдлээ аюулгүй шалгаж, 10,000 USDT зорилгод хүрснээ баталгаажуулах.")
+            2026120407L -> listOf("Pocket Option-ийн эрсдэл, нөхцөл, мөнгө татах дүрмийг дахин судлах.", "Өр, зээл, гэр бүлийн хэрэгцээний мөнгөнөөс тусад нь төсөв гаргах.", "2,000 ам.долларыг шууд хийхгүйгээр хуримтлуулах бодит хуваарь гаргах.", "Демо дээр стратегиа туршиж, арилжааны тэмдэглэл хөтлөх.", "Зөвхөн алдаж болох мөнгөөр, урьдчилан тогтоосон алдагдлын хязгаартай шийдвэр гаргах.")
+            2026120408L -> listOf("iPhone 17-ийн яг загвар, багтаамж, өнгийг ханьтайгаа ярилцах эсвэл сонголтыг нь мэдэх.", "Албан ёсны баталгаа, найдвартай худалдагч, үнийг харьцуулах.", "Өрхийн хэрэгцээ, хуримтлалд нөлөөлөхгүй бэлгийн төсөв гаргах.", "Худалдан авалтаа хийж, баримт болон баталгааг хадгалах.", "Бэлгээ ханьдаа өгч, хамтдаа баярлах.")
+            else -> listOf("Хүслээ хэмжигдэхүйц жижиг зорилго болгон тодорхойлох.", "Өнөөгийн нөхцөл, боломжит нөөцөө жагсаах.", "Өнөөдөр 10–15 минутад хийж болох хамгийн жижиг алхмаа сонгох.", "Алхмаа хийж, үр дүнгээ тэмдэглэх.", "Дараагийн алхмаа сонгож, зорилго биелтэл давтах.")
+        }
+    }
+
+    private fun toggleActionStep(wishId: Long, stepIndex: Int, checked: Boolean) {
+        val updated = load().map { item ->
+            if (item.id != wishId) item else {
+                val completed = item.completedSteps.toMutableSet()
+                if (checked) completed.add(stepIndex) else completed.remove(stepIndex)
+                item.copy(actionSteps = suggestedActionSteps(item), completedSteps = completed.sorted())
+            }
+        }
+        save(updated)
+        renderList()
+    }
     private fun buildScreen() {
         val root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(cream); setPadding(18,18,18,12) }
         root.addView(TextView(this).apply { text="✦  ХҮСЛИЙН САМБАР"; textSize=25f; setTextColor(green); typeface=Typeface.create("serif",Typeface.BOLD); gravity=Gravity.CENTER; setPadding(0,12,0,3) })
@@ -206,6 +233,24 @@ class MainActivity : Activity() {
             val card = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,14,16,12); setBackgroundColor(0xFFFFFFFF.toInt()) }
             card.addView(TextView(this).apply { text=(if(w.done) "✓  " else "✧  ")+w.title; textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(green) })
             card.addView(TextView(this).apply { text="${w.category}  •  ${w.timeline}\n${w.feeling}"; textSize=13f; setTextColor(muted); setPadding(0,6,0,6) })
+            val steps = suggestedActionSteps(w)
+            val completed = w.completedSteps.toSet()
+            val progress = if (steps.isEmpty()) 0 else (completed.size * 100 / steps.size)
+            card.addView(TextView(this).apply { text="ҮЙЛДЛИЙН ЗАМЫН ЗУРАГ  •  $progress%"; textSize=14f; typeface=Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,8,0,4) })
+            val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max=100; this.progress=progress }
+            card.addView(progressBar, LinearLayout.LayoutParams(-1,18))
+            card.addView(TextView(this).apply { text=if(progress==100) "Бүх алхмаа хийлээ! Одоо бодит үр дүнгээ шалгаад хүслээ “Биелсэн” гэж тэмдэглээрэй." else "Дараагийн жижиг алхам: ${steps.firstOrNull { steps.indexOf(it) !in completed } ?: steps.first()}"; textSize=13f; setTextColor(green); setPadding(0,6,0,5) })
+            steps.forEachIndexed { index, step ->
+                val check = CheckBox(this).apply {
+                    text="${index+1}. $step"
+                    textSize=13f
+                    setTextColor(muted)
+                    isChecked=completed.contains(index)
+                    setOnCheckedChangeListener { _, isChecked -> toggleActionStep(w.id,index,isChecked) }
+                }
+                card.addView(check)
+            }
+            card.addView(Button(this).apply { text="Алхамуудаа шинэчлэх / өөрчлөх"; textSize=10f; setOnClickListener { editWish(w) } })
             if (w.imageUris.isNotEmpty()) {
                 val gallery = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 w.imageUris.take(3).forEach { uriText ->
@@ -270,7 +315,7 @@ class MainActivity : Activity() {
             val name=title.text.toString().trim()
             if(name.isNotEmpty()) {
                 val all=load()
-                val item=Wish(old?.id ?: System.currentTimeMillis(),name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(3).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString(), gratitude.text.toString())
+                val item=Wish(old?.id ?: System.currentTimeMillis(),name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(3).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString(), gratitude.text.toString(), old?.actionSteps ?: emptyList(), old?.completedSteps ?: emptyList())
                 if(old==null) all.add(item) else { val idx=all.indexOfFirst{it.id==old.id}; if(idx>=0) all[idx]=item }
                 save(all); renderList()
             }
