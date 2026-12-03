@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         val out = mutableListOf<Wish>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            out.add(Wish(o.optLong("id"), o.optString("title"), o.optString("category", "Бусад"), o.optString("timeline", "Тодорхойгүй"), o.optString("feeling"), o.optBoolean("done"), (0 until o.optJSONArray("imageUris")?.length().orZero()).mapNotNull { j -> o.optJSONArray("imageUris")?.optString(j) }, o.optString("goal"), o.optString("plan"), o.optString("nextAction"), o.optString("gratitude"), (0 until o.optJSONArray("actionSteps")?.length().orZero()).mapNotNull { j -> o.optJSONArray("actionSteps")?.optString(j) }, (0 until o.optJSONArray("completedSteps")?.length().orZero()).mapNotNull { j -> o.optJSONArray("completedSteps")?.optInt(j) })
+            out.add(Wish(o.optLong("id"), o.optString("title"), o.optString("category", "Бусад"), o.optString("timeline", "Тодорхойгүй"), o.optString("feeling"), o.optBoolean("done"), (0 until o.optJSONArray("imageUris")?.length().orZero()).mapNotNull { j -> o.optJSONArray("imageUris")?.optString(j) }, o.optString("goal"), o.optString("plan"), o.optString("nextAction"), o.optString("gratitude"), (0 until o.optJSONArray("actionSteps")?.length().orZero()).mapNotNull { j -> o.optJSONArray("actionSteps")?.optString(j) }, (0 until o.optJSONArray("completedSteps")?.length().orZero()).mapNotNull { j -> o.optJSONArray("completedSteps")?.optInt(j) }))
         }
         return out
     }
