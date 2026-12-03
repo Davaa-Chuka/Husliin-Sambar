@@ -8,6 +8,9 @@ import android.view.Gravity
 import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 class MainActivity : Activity() {
     data class Wish(val id: Long, val title: String, val category: String, val timeline: String, val feeling: String, val done: Boolean, val imageUris: List<String> = emptyList(), val goal: String = "", val plan: String = "", val nextAction: String = "")
@@ -89,7 +92,7 @@ class MainActivity : Activity() {
         val alarm = Button(this).apply { text="◷  Сэрүүлэг тохируулах"; setTextColor(green); setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFE7D9B8.toInt())); setOnClickListener { chooseAlarm() } }
         root.addView(alarm)
         val backup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        backup.addView(Button(this).apply { text = "Нөөцлөх"; textSize = 11f; setOnClickListener { exportBackup() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        backup.addView(Button(this).apply { text = "Нөөцлөх (зурагтай)"; textSize = 11f; setOnClickListener { exportBackup() } }, LinearLayout.LayoutParams(0, -2, 1f))
         backup.addView(Button(this).apply { text = "Сэргээх"; textSize = 11f; setOnClickListener { importBackup() } }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(backup)
         list = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
@@ -224,18 +227,71 @@ class MainActivity : Activity() {
         if (resultCode != RESULT_OK || data == null) return
         if (requestCode == backupExportRequest) {
             try {
-                val payload = createBackup().toString(2)
-                contentResolver.openOutputStream(data.data!!)?.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                Toast.makeText(this, "Нөөц файл амжилттай хадгалагдлаа.", Toast.LENGTH_LONG).show()
+                contentResolver.openOutputStream(data.data!!)?.use { output ->
+                    ZipOutputStream(output).use { zip ->
+                        val backup = createBackup()
+                        val wishes = backup.optJSONArray("wishes") ?: JSONArray()
+                        for (i in 0 until wishes.length()) {
+                            val wish = wishes.optJSONObject(i) ?: continue
+                            val oldUris = wish.optJSONArray("imageUris") ?: JSONArray()
+                            val savedPaths = JSONArray()
+                            for (j in 0 until oldUris.length()) {
+                                val rawUri = oldUris.optString(j)
+                                try {
+                                    val uri = android.net.Uri.parse(rawUri)
+                                    val input = contentResolver.openInputStream(uri) ?: continue
+                                    val entryName = "photos/${wish.optLong("id")}_${j}.img"
+                                    zip.putNextEntry(ZipEntry(entryName))
+                                    input.use { it.copyTo(zip) }
+                                    zip.closeEntry()
+                                    savedPaths.put("backup:$entryName")
+                                } catch (_: Exception) { }
+                            }
+                            wish.put("imageUris", savedPaths)
+                        }
+                        zip.putNextEntry(ZipEntry("backup.json"))
+                        zip.write(backup.toString(2).toByteArray(Charsets.UTF_8))
+                        zip.closeEntry()
+                    }
+                } ?: error("Файл хадгалах боломжгүй")
+                Toast.makeText(this, "Зураг болон мэдээлэлтэй нөөц файл хадгалагдлаа.", Toast.LENGTH_LONG).show()
             } catch (e: Exception) { Toast.makeText(this, "Нөөц хадгалахад алдаа гарлаа: ${e.message}", Toast.LENGTH_LONG).show() }
             return
         }
         if (requestCode == backupImportRequest) {
             AlertDialog.Builder(this).setTitle("Нөөцөөс сэргээх").setMessage("Одоогийн хүсэл, сэрүүлэг болон тохиргоог нөөц файл дахь мэдээллээр солих уу?").setNegativeButton("Болих", null).setPositiveButton("Сэргээх") { _, _ ->
                 try {
-                    val raw = contentResolver.openInputStream(data.data!!)?.bufferedReader()?.use { it.readText() } ?: error("Файл уншигдсангүй")
-                    restoreBackup(JSONObject(raw))
-                    Toast.makeText(this, "Мэдээллийг сэргээлээ.", Toast.LENGTH_LONG).show()
+                    val backupDir = java.io.File(filesDir, "wish_images").apply { mkdirs() }
+                    var backupJson: JSONObject? = null
+                    ZipInputStream(contentResolver.openInputStream(data.data!!) ?: error("Файл уншигдсангүй")).use { zip ->
+                        while (true) {
+                            val entry = zip.nextEntry ?: break
+                            if (!entry.isDirectory && entry.name == "backup.json") {
+                                backupJson = JSONObject(zip.readBytes().toString(Charsets.UTF_8))
+                            } else if (!entry.isDirectory && entry.name.startsWith("photos/") && !entry.name.contains("..")) {
+                                val target = java.io.File(backupDir, entry.name.substringAfterLast('/'))
+                                target.outputStream().use { zip.copyTo(it) }
+                            }
+                            zip.closeEntry()
+                        }
+                    }
+                    val restored = backupJson ?: error("Нөөц файл дотор backup.json алга")
+                    val wishes = restored.optJSONArray("wishes") ?: JSONArray()
+                    for (i in 0 until wishes.length()) {
+                        val wish = wishes.optJSONObject(i) ?: continue
+                        val oldUris = wish.optJSONArray("imageUris") ?: JSONArray()
+                        val newUris = JSONArray()
+                        for (j in 0 until oldUris.length()) {
+                            val value = oldUris.optString(j)
+                            if (value.startsWith("backup:")) {
+                                val photo = java.io.File(backupDir, value.removePrefix("backup:").substringAfterLast('/'))
+                                if (photo.exists()) newUris.put(android.net.Uri.fromFile(photo).toString())
+                            } else if (value.isNotBlank()) newUris.put(value)
+                        }
+                        wish.put("imageUris", newUris)
+                    }
+                    restoreBackup(restored)
+                    Toast.makeText(this, "Зураг болон мэдээллийг сэргээлээ.", Toast.LENGTH_LONG).show()
                     render()
                 } catch (e: Exception) { Toast.makeText(this, "Нөөц файл буруу эсвэл гэмтсэн байна: ${e.message}", Toast.LENGTH_LONG).show() }
             }.show()
@@ -274,8 +330,8 @@ class MainActivity : Activity() {
     private fun exportBackup() {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/json"
-            putExtra(Intent.EXTRA_TITLE, "Husliin-Sambar-backup.json")
+            type = "application/zip"
+            putExtra(Intent.EXTRA_TITLE, "Husliin-Sambar-backup.zip")
         }
         startActivityForResult(intent, backupExportRequest)
     }
@@ -283,7 +339,7 @@ class MainActivity : Activity() {
     private fun importBackup() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/json"
+            type = "application/zip"
         }
         startActivityForResult(intent, backupImportRequest)
     }
