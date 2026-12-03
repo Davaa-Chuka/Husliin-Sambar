@@ -40,6 +40,8 @@ class FaceProfileActivity : ComponentActivity() {
     private val poses = listOf("УРДААС ХАРНА УУ", "БАРУУН ТИЙШЭЭ АЯАРХАН ЭРГЭНЭ ҮҮ", "ЗҮҮН ТИЙШЭЭ АЯАРХАН ЭРГЭНЭ ҮҮ", "БАГА ЗЭРЭГ ДЭЭШ ХАРНА УУ", "БАГА ЗЭРЭГ ДООШ ХАРНА УУ")
     private var poseIndex = 0
     @Volatile private var poseReady = false
+    private var stablePoseFrames = 0
+    private val requiredStableFrames = 5
     @Volatile private var analyzing = false
     @Volatile private var detectorCreated = false
     private val detector by lazy {
@@ -113,14 +115,20 @@ class FaceProfileActivity : ComponentActivity() {
             3 -> pitch > 12
             else -> pitch < -12
         }
-        poseReady=good
-        capture.isEnabled=good
-        status.text=if(good) "✓ Зөв байрлал. Одоо бүртгэх товчийг дарна уу." else when(poseIndex) {
+        if (good) stablePoseFrames = (stablePoseFrames + 1).coerceAtMost(requiredStableFrames)
+        else stablePoseFrames = 0
+        poseReady = good && stablePoseFrames >= requiredStableFrames
+        capture.isEnabled = poseReady
+        status.text = when {
+            poseReady -> "✓ Зөв байрлалаа тогтвортой барилаа. Одоо бүртгэх товчийг дарна уу."
+            good -> "Зөв байрлал байна. Толгойгоо хөдөлгөөнгүй барина уу… $stablePoseFrames/$requiredStableFrames"
+            else -> when(poseIndex) {
             0 -> "Камер руу эгц харж, толгойгоо тэгшлээрэй."
             1 -> "Толгойгоо баруун тийш аажуухан эргүүлээрэй."
             2 -> "Толгойгоо зүүн тийш аажуухан эргүүлээрэй."
             3 -> "Толгойгоо бага зэрэг дээш өргөөрэй."
             else -> "Толгойгоо бага зэрэг доошлуулна уу."
+            }
         }
     }
 
@@ -137,6 +145,8 @@ class FaceProfileActivity : ComponentActivity() {
                 if (arr.length() <= poseIndex) arr.put(file.absolutePath) else arr.put(poseIndex,file.absolutePath)
                 prefs.edit().putString("face_profile_photos",arr.toString()).apply()
                 poseIndex++
+                stablePoseFrames = 0
+                poseReady = false
                 if(poseIndex >= poses.size) {
                     guide.text="✓ НҮҮРНИЙ ЛАВЛАХ БЭЛЭН"
                     status.text="5 өнцгийг бүртгэлээ. Зургууд зөвхөн аппын хувийн санах ойд хадгалагдсан."
