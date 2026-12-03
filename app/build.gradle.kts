@@ -33,4 +33,6 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
     implementation("androidx.camera:camera-view:$cameraXVersion")
     implementation("com.google.mlkit:face-detection:16.1.7")
+
+    testImplementation("junit:junit:4.13.2")
 }

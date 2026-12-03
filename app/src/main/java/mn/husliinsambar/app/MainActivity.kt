@@ -356,7 +356,7 @@ class MainActivity : Activity() {
         val w = load().firstOrNull() ?: return
         val steps = suggestedActionSteps(w)
         val done = w.completedSteps.filter { it in steps.indices }.toSet()
-        val pct = if (steps.isEmpty()) 0 else done.size * 100 / steps.size
+        val pct = WishProgress.percent(steps.size, w.completedSteps)
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14,14,14,14); background = panelBackground(18f) }
         panel.addView(TextView(this).apply { text = if (w.done) "✓  ХҮСЭЛ БИЕЛСЭН" else "✧  МИНИЙ ОНЦЛОХ ХҮСЭЛ"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold) })
         if (w.imageUris.isNotEmpty()) panel.addView(ImageView(this).apply { setImageURI(android.net.Uri.parse(w.imageUris.first())); scaleType = ImageView.ScaleType.CENTER_CROP }, LinearLayout.LayoutParams(-1,170).apply { setMargins(0,8,0,8) })
@@ -454,7 +454,7 @@ class MainActivity : Activity() {
             card.addView(TextView(this).apply { text="${w.category}  •  ${w.timeline}\n${w.feeling}"; textSize=13f; setTextColor(muted); setPadding(0,6,0,6) })
             val steps = suggestedActionSteps(w)
             val completed = w.completedSteps.filter { it in steps.indices }.toSet()
-            val progress = if (steps.isEmpty()) 0 else (completed.size * 100 / steps.size)
+            val progress = WishProgress.percent(steps.size, w.completedSteps)
             card.addView(TextView(this).apply { text="ҮЙЛДЛИЙН ЗАМЫН ЗУРАГ  •  $progress%"; textSize=14f; typeface=Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,8,0,4) })
             val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max=100; this.progress=progress }
             card.addView(progressBar, LinearLayout.LayoutParams(-1,18))
