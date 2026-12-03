@@ -578,6 +578,20 @@ class MainActivity : Activity() {
         }.show()
     }
 
+    private fun readZipEntryLimited(input: java.io.InputStream, maxBytes: Long): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= maxBytes) { "Нөөц файл хэт том байна." }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
@@ -591,19 +605,27 @@ class MainActivity : Activity() {
                             val wish = wishes.optJSONObject(i) ?: continue
                             val oldUris = wish.optJSONArray("imageUris") ?: JSONArray()
                             val savedPaths = JSONArray()
+                            val imageMeta = JSONArray()
                             for (j in 0 until oldUris.length()) {
-                                val rawUri = oldUris.optString(j)
                                 try {
-                                    val uri = android.net.Uri.parse(rawUri)
+                                    val uri = android.net.Uri.parse(oldUris.optString(j))
+                                    val mime = contentResolver.getType(uri) ?: "image/jpeg"
+                                    val extension = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)?.takeIf { it.matches(Regex("[A-Za-z0-9]{1,8}")) } ?: "img"
+                                    var displayName = "husliin_" + wish.optLong("id") + "_" + j + "." + extension
+                                    contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                                        if (cursor.moveToFirst()) displayName = cursor.getString(0) ?: displayName
+                                    }
+                                    val entryName = "photos/" + wish.optLong("id") + "_" + j + "." + extension
                                     val input = contentResolver.openInputStream(uri) ?: continue
-                                    val entryName = "photos/${wish.optLong("id")}_${j}.img"
                                     zip.putNextEntry(ZipEntry(entryName))
                                     input.use { it.copyTo(zip) }
                                     zip.closeEntry()
-                                    savedPaths.put("backup:$entryName")
+                                    savedPaths.put("backup:" + entryName)
+                                    imageMeta.put(JSONObject().put("mimeType", mime).put("displayName", displayName))
                                 } catch (_: Exception) { }
                             }
                             wish.put("imageUris", savedPaths)
+                            wish.put("imageMeta", imageMeta)
                         }
                         zip.putNextEntry(ZipEntry("backup.json"))
                         zip.write(backup.toString(2).toByteArray(Charsets.UTF_8))
@@ -611,78 +633,109 @@ class MainActivity : Activity() {
                     }
                 } ?: error("Файл хадгалах боломжгүй")
                 Toast.makeText(this, "Зураг болон мэдээлэлтэй нөөц файл хадгалагдлаа.", Toast.LENGTH_LONG).show()
-            } catch (e: Exception) { Toast.makeText(this, "Нөөц хадгалахад алдаа гарлаа: ${e.message}", Toast.LENGTH_LONG).show() }
+            } catch (e: Exception) { Toast.makeText(this, "Нөөц хадгалахад алдаа гарлаа: " + e.message, Toast.LENGTH_LONG).show() }
             return
         }
         if (requestCode == backupImportRequest) {
-            AlertDialog.Builder(this).setTitle("Нөөцөөс сэргээх").setMessage("Одоогийн хүсэл, сэрүүлэг болон тохиргоог нөөц файл дахь мэдээллээр солих уу?").setNegativeButton("Болих", null).setPositiveButton("Сэргээх") { _, _ ->
-                try {
-                    val backupDir = java.io.File(filesDir, "wish_images").apply { mkdirs() }
-                    var backupJson: JSONObject? = null
-                    ZipInputStream(contentResolver.openInputStream(data.data!!) ?: error("Файл уншигдсангүй")).use { zip ->
-                        while (true) {
-                            val entry = zip.nextEntry ?: break
-                            if (!entry.isDirectory && entry.name == "backup.json") {
-                                backupJson = JSONObject(zip.readBytes().toString(Charsets.UTF_8))
-                            } else if (!entry.isDirectory && entry.name.startsWith("photos/") && !entry.name.contains("..")) {
-                                val target = java.io.File(backupDir, entry.name.substringAfterLast('/'))
-                                target.outputStream().use { zip.copyTo(it) }
-                            }
-                            zip.closeEntry()
-                        }
-                    }
-                    val restored = backupJson ?: error("Нөөц файл дотор backup.json алга")
-                    val wishes = restored.optJSONArray("wishes") ?: JSONArray()
-                    for (i in 0 until wishes.length()) {
-                        val wish = wishes.optJSONObject(i) ?: continue
-                        val oldUris = wish.optJSONArray("imageUris") ?: JSONArray()
-                        val newUris = JSONArray()
-                        for (j in 0 until oldUris.length()) {
-                            val value = oldUris.optString(j)
-                            if (value.startsWith("backup:")) {
-                                val photo = java.io.File(backupDir, value.removePrefix("backup:").substringAfterLast('/'))
-                                if (photo.exists()) {
-                                    val values = android.content.ContentValues().apply {
-                                        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "husliin_sambar_${wish.optLong("id")}_${j}.jpg")
-                                        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                                        if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/HusliinSambar")
-                                    }
-                                    val imageUri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                                    if (imageUri != null) {
-                                        try {
-                                            contentResolver.openOutputStream(imageUri)?.use { output -> photo.inputStream().use { input -> input.copyTo(output) } }
-                                            newUris.put(imageUri.toString())
-                                        } catch (copyError: Exception) {
-                                            contentResolver.delete(imageUri, null, null)
-                                            throw copyError
+            AlertDialog.Builder(this).setTitle("Нөөцөөс сэргээх")
+                .setMessage("Одоогийн хүсэл, сэрүүлэг болон тохиргоог нөөц файл дахь мэдээллээр солих уу?")
+                .setNegativeButton("Болих", null).setPositiveButton("Сэргээх") { _, _ ->
+                    val staged = linkedMapOf<String, ByteArray>()
+                    val createdUris = mutableListOf<android.net.Uri>()
+                    try {
+                        var backupJson: JSONObject? = null
+                        var totalBytes = 0L
+                        ZipInputStream(contentResolver.openInputStream(data.data!!) ?: error("Файл уншигдсангүй")).use { zip ->
+                            while (true) {
+                                val entry = zip.nextEntry ?: break
+                                if (!entry.isDirectory) {
+                                    when {
+                                        entry.name == "backup.json" -> {
+                                            require(backupJson == null) { "Нөөц файлд давхар backup.json байна." }
+                                            backupJson = JSONObject(readZipEntryLimited(zip, 5L * 1024 * 1024).toString(Charsets.UTF_8))
+                                        }
+                                        entry.name.startsWith("photos/") && !entry.name.contains("..") && !entry.name.startsWith("/") -> {
+                                            require(staged.size < 250) { "Зургийн тоо хэт олон байна." }
+                                            val bytes = readZipEntryLimited(zip, 15L * 1024 * 1024)
+                                            totalBytes += bytes.size
+                                            require(totalBytes <= 60L * 1024 * 1024) { "Нийт зургийн хэмжээ 60 MB-аас их байна." }
+                                            staged[entry.name] = bytes
                                         }
                                     }
                                 }
-                            } else if (value.isNotBlank()) newUris.put(value)
+                                zip.closeEntry()
+                            }
                         }
-                        wish.put("imageUris", newUris)
+                        val restored = backupJson ?: error("Нөөц файл дотор backup.json алга")
+                        require(restored.optString("app") == "HusliinSambar") { "Энэ аппын нөөц файл биш байна." }
+                        require(restored.optInt("backupVersion", 1) in 1..2) { "Нөөц файлын хувилбар дэмжигдэхгүй байна." }
+                        val wishes = restored.optJSONArray("wishes") ?: error("Хүслийн мэдээлэл алга.")
+                        val alarms = restored.optJSONArray("alarms") ?: JSONArray()
+                        require(wishes.length() <= 500 && alarms.length() <= 200) { "Нөөц файл дахь мэдээллийн тоо хэт их байна." }
+                        for (i in 0 until wishes.length()) {
+                            val wish = wishes.optJSONObject(i) ?: error("Хүслийн мэдээлэл гэмтсэн байна.")
+                            require(wish.has("id") && wish.has("title")) { "Хүслийн үндсэн мэдээлэл дутуу байна." }
+                            val refs = wish.optJSONArray("imageUris") ?: JSONArray()
+                            for (j in 0 until refs.length()) {
+                                val value = refs.optString(j)
+                                if (value.startsWith("backup:")) {
+                                    val entryName = value.removePrefix("backup:")
+                                    require(entryName.startsWith("photos/") && !entryName.contains("..") && staged.containsKey(entryName)) { "Нөөц файлд зураг дутуу байна: " + entryName }
+                                }
+                            }
+                        }
+                        for (i in 0 until alarms.length()) {
+                            val alarm = alarms.optJSONObject(i) ?: error("Сэрүүлгийн мэдээлэл гэмтсэн байна.")
+                            require(alarm.optInt("id") > 0 && alarm.optInt("hour") in 0..23 && alarm.optInt("minute") in 0..59) { "Сэрүүлгийн цаг эсвэл дугаар буруу байна." }
+                        }
+                        for (i in 0 until wishes.length()) {
+                            val wish = wishes.getJSONObject(i)
+                            val refs = wish.optJSONArray("imageUris") ?: JSONArray()
+                            val meta = wish.optJSONArray("imageMeta")
+                            val newUris = JSONArray()
+                            for (j in 0 until refs.length()) {
+                                val value = refs.optString(j)
+                                if (value.startsWith("backup:")) {
+                                    val entryName = value.removePrefix("backup:")
+                                    val metadata = meta?.optJSONObject(j)
+                                    val mime = metadata?.optString("mimeType")?.takeIf { it.contains("/") && !it.contains("..") } ?: "image/jpeg"
+                                    val ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "jpg"
+                                    val safeName = metadata?.optString("displayName")?.substringAfterLast("/")?.substringAfterLast("\\")?.takeIf { it.isNotBlank() && it.length <= 120 } ?: ("husliin_sambar_" + wish.optLong("id") + "_" + j + "." + ext)
+                                    val values = android.content.ContentValues().apply {
+                                        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, safeName)
+                                        put(android.provider.MediaStore.Images.Media.MIME_TYPE, mime)
+                                        if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/HusliinSambar")
+                                    }
+                                    val imageUri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: error("Зургийг хадгалах боломжгүй байна.")
+                                    createdUris.add(imageUri)
+                                    contentResolver.openOutputStream(imageUri)?.use { it.write(staged.getValue(entryName)) } ?: error("Зургийн файл бичигдсэнгүй.")
+                                    newUris.put(imageUri.toString())
+                                } else if (value.isNotBlank()) newUris.put(value)
+                            }
+                            wish.put("imageUris", newUris)
+                            wish.remove("imageMeta")
+                        }
+                        restoreBackup(restored)
+                        Toast.makeText(this, "Зураг болон мэдээллийг сэргээлээ.", Toast.LENGTH_LONG).show()
+                        render()
+                    } catch (e: Exception) {
+                        createdUris.forEach { try { contentResolver.delete(it, null, null) } catch (_: Exception) {} }
+                        Toast.makeText(this, "Нөөц сэргээсэнгүй. Одоогийн мэдээлэл хэвээр үлдлээ. " + e.message, Toast.LENGTH_LONG).show()
                     }
-                    restoreBackup(restored)
-                    Toast.makeText(this, "Зураг болон мэдээллийг сэргээлээ.", Toast.LENGTH_LONG).show()
-                    render()
-                } catch (e: Exception) { Toast.makeText(this, "Нөөц файл буруу эсвэл гэмтсэн байна: ${e.message}", Toast.LENGTH_LONG).show() }
-            }.show()
+                }.show()
             return
         }
         if (requestCode != imagePickerRequest) return
         val chosen = mutableListOf<android.net.Uri>()
-        data.clipData?.let { clip ->
-            for (i in 0 until clip.itemCount) chosen.add(clip.getItemAt(i).uri)
-        } ?: data.data?.let { chosen.add(it) }
+        data.clipData?.let { clip -> for (i in 0 until clip.itemCount) chosen.add(clip.getItemAt(i).uri) } ?: data.data?.let { chosen.add(it) }
         editingImageUris.clear()
         chosen.distinct().take(5).forEach { uri ->
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             editingImageUris.add(uri.toString())
         }
-        imageStatusView?.text = "Зураг: ${editingImageUris.size}/5"
+        imageStatusView?.text = "Зураг: " + editingImageUris.size + "/5"
         if (chosen.size > 5) Toast.makeText(this, "Эхний 5 зургийг сонголоо.", Toast.LENGTH_SHORT).show()
     }
-
     private val backupExportRequest = 5101
     private val backupImportRequest = 5102
 
