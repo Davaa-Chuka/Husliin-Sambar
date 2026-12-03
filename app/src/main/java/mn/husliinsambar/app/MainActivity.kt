@@ -382,7 +382,8 @@ class MainActivity : Activity() {
     private fun renderList() {
         list.removeAllViews()
         if (tab == 4) { renderProfile(); return }
-        if (tab == 0) renderMobileHome()
+        val featuredWishId = if (tab == 0 && search.text.toString().isBlank()) load().firstOrNull()?.id else null
+        if (tab == 0 && featuredWishId != null) renderMobileHome()
         if (tab == 3) {
             val dreams = load()
             list.addView(TextView(this).apply { text = "✦  МИНИЙ МӨРӨӨДЛИЙН САМБАР"; textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(6,18,6,12) })
@@ -431,10 +432,22 @@ class MainActivity : Activity() {
             list.addView(Button(this).apply { text="Тунхаглалыг хадгалах"; setOnClickListener { declarationDraft=declaration.text.toString(); prefs.edit().putString("declaration",declarationDraft).apply(); Toast.makeText(this@MainActivity,"Хадгаллаа",Toast.LENGTH_SHORT).show() } })
         }
         val query = search.text.toString().trim().lowercase()
-        val items = load().filter { (query.isEmpty() || it.title.lowercase().contains(query) || it.category.lowercase().contains(query)) && (filter=="Бүгд" || (filter=="Биелсэн" && it.done) || (filter=="Хүлээгдэж буй" && !it.done)) }
+        val items = load().filter { (query.isEmpty() || it.title.lowercase().contains(query) || it.category.lowercase().contains(query)) && (filter=="Бүгд" || (filter=="Биелсэн" && it.done) || (filter=="Хүлээгдэж буй" && !it.done)) && !(tab == 0 && featuredWishId != null && it.id == featuredWishId) }
+        if (tab == 0) {
+            list.addView(TextView(this).apply {
+                text = if (query.isBlank()) "✦  БУСАД ХҮСЛҮҮД" else "✦  ХАЙЛТЫН ҮР ДҮН"
+                textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(6, 10, 6, 8)
+            })
+        }
         val filters = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
         listOf("Бүгд","Хүлээгдэж буй","Биелсэн").forEach { f -> filters.addView(Button(this).apply { text=f; textSize=10f; setOnClickListener { filter=f; renderList() } }, LinearLayout.LayoutParams(0,-2,1f)) }
         list.addView(filters)
+        if (items.isEmpty()) {
+            list.addView(TextView(this).apply {
+                text = if (tab == 0 && featuredWishId != null) "Одоогоор өөр хүсэл алга. “Хүсэл нэмэх” товчоор шинэ хүсэл үүсгээрэй." else "Хайлтад тохирох хүсэл олдсонгүй."
+                textSize = 14f; setTextColor(muted); setPadding(12, 14, 12, 20)
+            })
+        }
         items.forEach { w ->
             val card = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(14,14,14,12); background=panelBackground(18f) }
             card.addView(TextView(this).apply { text=(if(w.done) "✓  " else "✧  ")+w.title; textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(green) })
