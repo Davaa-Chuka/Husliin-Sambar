@@ -247,12 +247,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         listOf("⌂  Нүүр", "♡  Хүслүүд", "☑  Төлөвлөгөө", "▥  Ахиц", "▤  Хичээл", "✧  AI зөвлөх", "◷  Сэрүүлэг", "⚙  Тохиргоо").forEachIndexed { i, label ->
-            val targetTab = when (i) { 0, 1 -> 0; 2, 3 -> 1; 4 -> 2; 5, 6, 7 -> 4; else -> 0 }
+            val targetTab = when (i) { 0, 1 -> 0; 2, 3 -> 1; 4 -> 2; 5 -> 5; 7 -> 4; else -> -1 }
             val b = Button(this).apply {
-                text = label
+                text = if (i == 5) "✧  AI зөвлөх • удахгүй" else label
                 styleDarkButton(this)
-                if ((i == 0 && tab == 0) || (i == 2 && tab == 1) || (i == 4 && tab == 2) || (i == 7 && tab == 4)) styleGoldButton(this)
-                setOnClickListener { tab = targetTab; render() }
+                if ((i == 0 && tab == 0) || (i == 2 && tab == 1) || (i == 4 && tab == 2) || (i == 5 && tab == 5) || (i == 7 && tab == 4)) styleGoldButton(this)
+                setOnClickListener {
+                    if (i == 6) chooseAlarm() else { tab = targetTab; render() }
+                }
             }
             tabs.addView(b, LinearLayout.LayoutParams(-2, 54).apply { setMargins(3, 2, 3, 8) })
         }
@@ -382,6 +384,21 @@ class MainActivity : Activity() {
     private fun renderList() {
         list.removeAllViews()
         if (tab == 4) { renderProfile(); return }
+        if (tab == 5) {
+            list.addView(TextView(this).apply {
+                text = "✧  AI ЗӨВЛӨХ"
+                textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(8, 22, 8, 12)
+            })
+            list.addView(TextView(this).apply {
+                text = "Энэ хэсгийн AI үйлчилгээ одоогоор холбогдоогүй байна. Бодит AI зөвлөмж өгөх холболт, нууцлалын хамгаалалт болон хүсэл тус бүрийн мэдээлэлд суурилсан зөвлөмжийн системийг дараагийн шатанд хэрэгжүүлнэ. Одоохондоо аппын үйлдлийн алхмууд болон 16 хичээлийг ашиглаарай."
+                textSize = 15f; setTextColor(muted); setPadding(10, 6, 10, 18)
+            })
+            list.addView(TextView(this).apply {
+                text = "✓  Одоогоор ашиглах боломжтой\n• Хүсэл тус бүрийн 5 алхамт төлөвлөгөө\n• Ахицын хувь ба алхам тэмдэглэх\n• 16 сургалтын хичээл\n• Сэрүүлэг ба талархлын сануулга"
+                textSize = 14f; setTextColor(green); setPadding(12, 12, 12, 16); background = panelBackground(16f)
+            })
+            return
+        }
         val featuredWishId = if (tab == 0 && search.text.toString().isBlank()) load().firstOrNull()?.id else null
         if (tab == 0 && featuredWishId != null) renderMobileHome()
         if (tab == 3) {
