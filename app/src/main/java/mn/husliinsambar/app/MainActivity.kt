@@ -88,6 +88,10 @@ class MainActivity : Activity() {
         root.addView(add)
         val alarm = Button(this).apply { text="◷  Сэрүүлэг тохируулах"; setTextColor(green); setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFE7D9B8.toInt())); setOnClickListener { chooseAlarm() } }
         root.addView(alarm)
+        val backup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        backup.addView(Button(this).apply { text = "Нөөцлөх"; textSize = 11f; setOnClickListener { exportBackup() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        backup.addView(Button(this).apply { text = "Сэргээх"; textSize = 11f; setOnClickListener { importBackup() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(backup)
         list = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         val scroll=ScrollView(this); scroll.addView(list); root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         setContentView(root)
@@ -206,7 +210,27 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != imagePickerRequest || resultCode != RESULT_OK || data == null) return
+        if (resultCode != RESULT_OK || data == null) return
+        if (requestCode == backupExportRequest) {
+            try {
+                val payload = createBackup().toString(2)
+                contentResolver.openOutputStream(data.data!!)?.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                Toast.makeText(this, "Нөөц файл амжилттай хадгалагдлаа.", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) { Toast.makeText(this, "Нөөц хадгалахад алдаа гарлаа: ${e.message}", Toast.LENGTH_LONG).show() }
+            return
+        }
+        if (requestCode == backupImportRequest) {
+            AlertDialog.Builder(this).setTitle("Нөөцөөс сэргээх").setMessage("Одоогийн хүсэл, сэрүүлэг болон тохиргоог нөөц файл дахь мэдээллээр солих уу?").setNegativeButton("Болих", null).setPositiveButton("Сэргээх") { _, _ ->
+                try {
+                    val raw = contentResolver.openInputStream(data.data!!)?.bufferedReader()?.use { it.readText() } ?: error("Файл уншигдсангүй")
+                    restoreBackup(JSONObject(raw))
+                    Toast.makeText(this, "Мэдээллийг сэргээлээ.", Toast.LENGTH_LONG).show()
+                    render()
+                } catch (e: Exception) { Toast.makeText(this, "Нөөц файл буруу эсвэл гэмтсэн байна: ${e.message}", Toast.LENGTH_LONG).show() }
+            }.show()
+            return
+        }
+        if (requestCode != imagePickerRequest) return
         val chosen = mutableListOf<android.net.Uri>()
         data.clipData?.let { clip ->
             for (i in 0 until clip.itemCount) chosen.add(clip.getItemAt(i).uri)
@@ -218,6 +242,55 @@ class MainActivity : Activity() {
         }
         imageStatusView?.text = "Зураг: ${editingImageUris.size}/3"
         if (chosen.size > 3) Toast.makeText(this, "Эхний 3 зургийг сонголоо.", Toast.LENGTH_SHORT).show()
+    }
+
+    private val backupExportRequest = 5101
+    private val backupImportRequest = 5102
+
+    private fun createBackup(): JSONObject {
+        val wishes = JSONArray(prefs.getString("wishes_json", "[]"))
+        val alarms = JSONArray(prefs.getString("alarms_json", "[]"))
+        return JSONObject()
+            .put("app", "HusliinSambar")
+            .put("backupVersion", 1)
+            .put("exportedAt", System.currentTimeMillis())
+            .put("wishes", wishes)
+            .put("alarms", alarms)
+            .put("declaration", prefs.getString("declaration", ""))
+            .put("readLessons", JSONArray(readLessons.toList()))
+    }
+
+    private fun exportBackup() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "Husliin-Sambar-backup.json")
+        }
+        startActivityForResult(intent, backupExportRequest)
+    }
+
+    private fun importBackup() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+        }
+        startActivityForResult(intent, backupImportRequest)
+    }
+
+    private fun restoreBackup(root: JSONObject) {
+        require(root.optString("app") == "HusliinSambar") { "Энэ аппын нөөц файл биш байна" }
+        val wishes = root.optJSONArray("wishes") ?: JSONArray()
+        val alarms = root.optJSONArray("alarms") ?: JSONArray()
+        prefs.edit()
+            .putString("wishes_json", wishes.toString())
+            .putString("alarms_json", alarms.toString())
+            .putString("declaration", root.optString("declaration", ""))
+            .putStringSet("read_lessons", (0 until (root.optJSONArray("readLessons")?.length() ?: 0)).mapNotNull { root.optJSONArray("readLessons")?.optString(it) }.toSet())
+            .apply()
+        for (i in 0 until alarms.length()) {
+            val o = alarms.optJSONObject(i) ?: continue
+            applyAlarm(WishAlarm(o.optInt("id"), o.optString("wish"), o.optInt("hour"), o.optInt("minute"), o.optBoolean("enabled", true), (0 until (o.optJSONArray("repeatDays")?.length() ?: 0)).mapNotNull { o.optJSONArray("repeatDays")?.optInt(it) }))
+        }
     }
 
     data class WishAlarm(val id: Int, val wish: String, val hour: Int, val minute: Int, val enabled: Boolean, val repeatDays: List<Int> = emptyList())
