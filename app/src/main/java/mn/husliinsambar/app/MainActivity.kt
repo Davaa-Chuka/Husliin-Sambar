@@ -672,21 +672,41 @@ class MainActivity : Activity() {
                         val wishes = restored.optJSONArray("wishes") ?: error("Хүслийн мэдээлэл алга.")
                         val alarms = restored.optJSONArray("alarms") ?: JSONArray()
                         require(wishes.length() <= 500 && alarms.length() <= 200) { "Нөөц файл дахь мэдээллийн тоо хэт их байна." }
+                        val wishIds = mutableSetOf<Long>()
                         for (i in 0 until wishes.length()) {
                             val wish = wishes.optJSONObject(i) ?: error("Хүслийн мэдээлэл гэмтсэн байна.")
-                            require(wish.has("id") && wish.has("title")) { "Хүслийн үндсэн мэдээлэл дутуу байна." }
+                            val wishId = wish.optLong("id", -1L)
+                            require(wishId > 0L && wishIds.add(wishId) && wish.optString("title").isNotBlank()) {
+                                "Хүслийн дугаар давхардсан эсвэл нэр, дугаар буруу байна."
+                            }
                             val refs = wish.optJSONArray("imageUris") ?: JSONArray()
+                            require(refs.length() <= 5) { "Нэг хүсэлд 5-аас олон зураг байна." }
                             for (j in 0 until refs.length()) {
                                 val value = refs.optString(j)
+                                require(value.isNotBlank()) { "Зургийн холбоос хоосон байна." }
                                 if (value.startsWith("backup:")) {
                                     val entryName = value.removePrefix("backup:")
                                     require(entryName.startsWith("photos/") && !entryName.contains("..") && staged.containsKey(entryName)) { "Нөөц файлд зураг дутуу байна: " + entryName }
                                 }
                             }
                         }
+                        val alarmIds = mutableSetOf<Int>()
                         for (i in 0 until alarms.length()) {
                             val alarm = alarms.optJSONObject(i) ?: error("Сэрүүлгийн мэдээлэл гэмтсэн байна.")
-                            require(alarm.optInt("id") > 0 && alarm.optInt("hour") in 0..23 && alarm.optInt("minute") in 0..59) { "Сэрүүлгийн цаг эсвэл дугаар буруу байна." }
+                            val alarmId = alarm.optInt("id", -1)
+                            require(alarmId > 0 && alarmIds.add(alarmId) && alarm.optInt("hour", -1) in 0..23 && alarm.optInt("minute", -1) in 0..59) {
+                                "Сэрүүлгийн дугаар давхардсан эсвэл цаг буруу байна."
+                            }
+                            val repeatDays = alarm.optJSONArray("repeatDays")
+                            if (repeatDays != null) {
+                                val days = (0 until repeatDays.length()).map { repeatDays.optInt(it, -1) }
+                                require(days.distinct().size == days.size && days.all { it in 1..7 }) {
+                                    "Сэрүүлгийн давтах өдрүүд буруу байна."
+                                }
+                            }
+                            require(alarm.optString("wish").isNotBlank() && alarm.optString("gratitude").length <= 2000) {
+                                "Сэрүүлгийн хүсэл эсвэл талархлын үг буруу байна."
+                            }
                         }
                         for (i in 0 until wishes.length()) {
                             val wish = wishes.getJSONObject(i)
