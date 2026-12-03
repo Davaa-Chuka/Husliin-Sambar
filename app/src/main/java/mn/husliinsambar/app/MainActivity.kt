@@ -286,7 +286,23 @@ class MainActivity : Activity() {
                             val value = oldUris.optString(j)
                             if (value.startsWith("backup:")) {
                                 val photo = java.io.File(backupDir, value.removePrefix("backup:").substringAfterLast('/'))
-                                if (photo.exists()) newUris.put(android.net.Uri.fromFile(photo).toString())
+                                if (photo.exists()) {
+                                    val values = android.content.ContentValues().apply {
+                                        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "husliin_sambar_${wish.optLong("id")}_${j}.jpg")
+                                        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                                        if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/HusliinSambar")
+                                    }
+                                    val imageUri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                                    if (imageUri != null) {
+                                        try {
+                                            contentResolver.openOutputStream(imageUri)?.use { output -> photo.inputStream().use { input -> input.copyTo(output) } }
+                                            newUris.put(imageUri.toString())
+                                        } catch (copyError: Exception) {
+                                            contentResolver.delete(imageUri, null, null)
+                                            throw copyError
+                                        }
+                                    }
+                                }
                             } else if (value.isNotBlank()) newUris.put(value)
                         }
                         wish.put("imageUris", newUris)
@@ -349,6 +365,16 @@ class MainActivity : Activity() {
         require(root.optString("app") == "HusliinSambar") { "Энэ аппын нөөц файл биш байна" }
         val wishes = root.optJSONArray("wishes") ?: JSONArray()
         val alarms = root.optJSONArray("alarms") ?: JSONArray()
+        // Cancel existing scheduled alarms before replacing the saved alarm list.
+        val oldAlarms = JSONArray(prefs.getString("alarms_json", "[]"))
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+        for (i in 0 until oldAlarms.length()) {
+            val old = oldAlarms.optJSONObject(i) ?: continue
+            val oldId = old.optInt("id")
+            val oldIntent = Intent(this, AlarmReceiver::class.java)
+            val oldPending = PendingIntent.getBroadcast(this, oldId, oldIntent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+            if (oldPending != null) alarmManager.cancel(oldPending)
+        }
         prefs.edit()
             .putString("wishes_json", wishes.toString())
             .putString("alarms_json", alarms.toString())
