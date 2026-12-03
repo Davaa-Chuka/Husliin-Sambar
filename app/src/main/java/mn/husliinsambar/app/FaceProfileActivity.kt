@@ -2,6 +2,7 @@ package mn.husliinsambar.app
 
 import android.Manifest
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Button
@@ -15,7 +16,6 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
@@ -30,6 +30,12 @@ class FaceProfileActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var capture: Button
     private var cameraController: LifecycleCameraController? = null
+    private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCamera() else {
+            status.text = "Камер ашиглах зөвшөөрөлгүй тул нүүр бүртгэл эхэлсэнгүй."
+            capture.isEnabled = false
+        }
+    }
     private val executor = Executors.newSingleThreadExecutor()
     private val poses = listOf("УРДААС ХАРНА УУ", "БАРУУН ТИЙШЭЭ АЯАРХАН ЭРГЭНЭ ҮҮ", "ЗҮҮН ТИЙШЭЭ АЯАРХАН ЭРГЭНЭ ҮҮ", "БАГА ЗЭРЭГ ДЭЭШ ХАРНА УУ", "БАГА ЗЭРЭГ ДООШ ХАРНА УУ")
     private var poseIndex = 0
@@ -61,7 +67,7 @@ class FaceProfileActivity : ComponentActivity() {
         root.addView(Button(this).apply { text="БОЛИХ"; setOnClickListener { finish() } })
         setContentView(root)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
-        else ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), 8301)
+        else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
     private fun startCamera() {
@@ -146,12 +152,6 @@ class FaceProfileActivity : ComponentActivity() {
                 capture.isEnabled=poseReady
             }
         })
-    }
-
-    override fun onRequestPermissionsResult(requestCode:Int, permissions:Array<out String>, grantResults:IntArray) {
-        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
-        if(requestCode==8301 && grantResults.firstOrNull()==PackageManager.PERMISSION_GRANTED) startCamera()
-        else { status.text="Камер ашиглах зөвшөөрөлгүй тул нүүр бүртгэл эхэлсэнгүй."; capture.isEnabled=false }
     }
 
     override fun onDestroy() {
