@@ -10,13 +10,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : Activity() {
-    data class Wish(val id: Long, val title: String, val category: String, val timeline: String, val feeling: String, val done: Boolean)
+    data class Wish(val id: Long, val title: String, val category: String, val timeline: String, val feeling: String, val done: Boolean, val imageUris: List<String> = emptyList())
     private val prefs by lazy { getSharedPreferences("wishboard", MODE_PRIVATE) }
     private lateinit var list: LinearLayout
     private lateinit var search: EditText
     private var tab = 0
     private var filter = "Бүгд"
     private var declarationDraft = ""
+    private var editingImageUris = mutableListOf<String>()
+    private var imageStatusView: TextView? = null
+    private val imagePickerRequest = 4102
     private val readLessons get() = prefs.getStringSet("read_lessons", emptySet()) ?: emptySet()
     private val lessons = listOf(
         "Тодорхой хүсэл бичих" to "Хүсэл гэдэг ерөнхий мөрөөдөл биш, өөрт тань утга учиртай тодорхой зорилго юм. Юуг хүсэж байгаагаа нэг өгүүлбэрээр, эерэг бөгөөд ойлгомжтой бич. Өөрийн хянаж чадах зүйлд төвлөр.",
@@ -56,7 +59,7 @@ class MainActivity : Activity() {
         val out = mutableListOf<Wish>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            out.add(Wish(o.optLong("id"), o.optString("title"), o.optString("category", "Бусад"), o.optString("timeline", "Тодорхойгүй"), o.optString("feeling"), o.optBoolean("done")))
+            out.add(Wish(o.optLong("id"), o.optString("title"), o.optString("category", "Бусад"), o.optString("timeline", "Тодорхойгүй"), o.optString("feeling"), o.optBoolean("done"), (0 until o.optJSONArray("imageUris")?.length().orZero()).mapNotNull { j -> o.optJSONArray("imageUris")?.optString(j) }))
         }
         return out
     }
@@ -64,7 +67,7 @@ class MainActivity : Activity() {
     private fun save(items: List<Wish>) {
         val arr = JSONArray()
         items.forEach { w ->
-            arr.put(JSONObject().put("id", w.id).put("title", w.title).put("category", w.category).put("timeline", w.timeline).put("feeling", w.feeling).put("done", w.done))
+            arr.put(JSONObject().put("id", w.id).put("title", w.title).put("category", w.category).put("timeline", w.timeline).put("feeling", w.feeling).put("done", w.done).put("imageUris", JSONArray(w.imageUris)))
         }
         prefs.edit().putString("wishes_json", arr.toString()).apply()
     }
@@ -135,6 +138,14 @@ class MainActivity : Activity() {
             val card = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,14,16,12); setBackgroundColor(0xFFFFFFFF.toInt()) }
             card.addView(TextView(this).apply { text=(if(w.done) "✓  " else "✧  ")+w.title; textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(green) })
             card.addView(TextView(this).apply { text="${w.category}  •  ${w.timeline}\n${w.feeling}"; textSize=13f; setTextColor(muted); setPadding(0,6,0,6) })
+            if (w.imageUris.isNotEmpty()) {
+                val gallery = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                w.imageUris.take(3).forEach { uriText ->
+                    val photo = ImageView(this).apply { setImageURI(android.net.Uri.parse(uriText)); scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = w.title }
+                    val params = LinearLayout.LayoutParams(112, 112); params.setMargins(0, 4, 8, 8); gallery.addView(photo, params)
+                }
+                card.addView(gallery)
+            }
             val actions=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
             actions.addView(Button(this).apply { text=if(w.done) "Буцаах" else "Биелсэн"; textSize=10f; setOnClickListener { save(load().map { if(it.id==w.id) it.copy(done=!it.done) else it }); renderList() } })
             actions.addView(Button(this).apply { text="Засах"; textSize=10f; setOnClickListener { editWish(w) } })
@@ -151,16 +162,38 @@ class MainActivity : Activity() {
         val category=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Эрүүл мэнд","Гэр бүл","Санхүү","Ажил, бизнес","Аялал","Суралцах","Хувь хүний хөгжил","Бусад")); setSelection(listOf("Эрүүл мэнд","Гэр бүл","Санхүү","Ажил, бизнес","Аялал","Суралцах","Хувь хүний хөгжил","Бусад").indexOf(old?.category).coerceAtLeast(0)) }
         val timeline=EditText(this).apply { hint="Хэзээ биелүүлэх вэ?"; setText(old?.timeline ?: "") }
         val feeling=EditText(this).apply { hint="Биелэхэд ямар мэдрэмж төрөх вэ?"; setText(old?.feeling ?: ""); minLines=2 }
-        box.addView(title); box.addView(TextView(this).apply{text="Ангилал";setTextColor(green)}); box.addView(category); box.addView(timeline); box.addView(feeling)
+        editingImageUris = (old?.imageUris ?: emptyList()).toMutableList()
+        imageStatusView = TextView(this).apply { text = "Зураг: ${editingImageUris.size}/3"; setTextColor(green); setPadding(0,8,0,4) }
+        val pickImages = Button(this).apply { text = "Зураг сонгох (3 хүртэл)"; setOnClickListener {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"; putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true) }
+            startActivityForResult(intent, imagePickerRequest)
+        } }
+        box.addView(title); box.addView(TextView(this).apply{text="Ангилал";setTextColor(green)}); box.addView(category); box.addView(timeline); box.addView(feeling); box.addView(pickImages); box.addView(imageStatusView)
         AlertDialog.Builder(this).setTitle(if(old==null) "Шинэ хүсэл" else "Хүслээ засах").setView(box).setNegativeButton("Болих",null).setPositiveButton("Хадгалах"){_,_->
             val name=title.text.toString().trim()
             if(name.isNotEmpty()) {
                 val all=load()
-                val item=Wish(old?.id ?: System.currentTimeMillis(),name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false)
+                val item=Wish(old?.id ?: System.currentTimeMillis(),name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(3).toList())
                 if(old==null) all.add(item) else { val idx=all.indexOfFirst{it.id==old.id}; if(idx>=0) all[idx]=item }
                 save(all); renderList()
             }
         }.show()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != imagePickerRequest || resultCode != RESULT_OK || data == null) return
+        val chosen = mutableListOf<android.net.Uri>()
+        data.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) chosen.add(clip.getItemAt(i).uri)
+        } ?: data.data?.let { chosen.add(it) }
+        editingImageUris.clear()
+        chosen.distinct().take(3).forEach { uri ->
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            editingImageUris.add(uri.toString())
+        }
+        imageStatusView?.text = "Зураг: ${editingImageUris.size}/3"
+        if (chosen.size > 3) Toast.makeText(this, "Эхний 3 зургийг сонголоо.", Toast.LENGTH_SHORT).show()
     }
 
     private fun chooseAlarm() {
@@ -185,6 +218,8 @@ class MainActivity : Activity() {
         },now.get(java.util.Calendar.HOUR_OF_DAY),now.get(java.util.Calendar.MINUTE),true).show()
     }
 }
+
+private fun Int?.orZero(): Int = this ?: 0
 
 private class SimpleWatcher(val changed: () -> Unit) : android.text.TextWatcher {
     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
