@@ -73,7 +73,7 @@ class FaceProfileActivity : ComponentActivity() {
         else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    @OptIn(ExperimentalGetImage::class)
+    @ExperimentalGetImage
     private fun startCamera() {
         try {
             val controller = LifecycleCameraController(this).apply {
