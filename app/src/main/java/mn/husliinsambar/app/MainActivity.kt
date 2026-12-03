@@ -355,12 +355,32 @@ class MainActivity : Activity() {
 
 
     private fun renderMobileHome() {
-        val w = load().firstOrNull() ?: return
+        val wishes = load()
+        if (wishes.isEmpty()) return
+        val selectedId = prefs.getLong("featured_wish_id", wishes.first().id)
+        val w = wishes.firstOrNull { it.id == selectedId } ?: wishes.first()
         val steps = suggestedActionSteps(w)
         val done = w.completedSteps.filter { it in steps.indices }.toSet()
         val pct = WishProgress.percent(steps.size, w.completedSteps)
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14,14,14,14); background = panelBackground(18f) }
         panel.addView(TextView(this).apply { text = if (w.done) "✓  ХҮСЭЛ БИЕЛСЭН" else "✧  МИНИЙ ОНЦЛОХ ХҮСЭЛ"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold) })
+        panel.addView(Button(this).apply {
+            text = "Өөр хүсэл сонгох"
+            styleDarkButton(this)
+            setOnClickListener {
+                val titles = wishes.map { it.title }.toTypedArray()
+                val selected = wishes.indexOfFirst { it.id == w.id }.coerceAtLeast(0)
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Нүүрэнд харуулах хүслээ сонгоно уу")
+                    .setSingleChoiceItems(titles, selected) { dialog, which ->
+                        prefs.edit().putLong("featured_wish_id", wishes[which].id).apply()
+                        dialog.dismiss()
+                        renderList()
+                    }
+                    .setNegativeButton("Болих", null)
+                    .show()
+            }
+        })
         if (w.imageUris.isNotEmpty()) panel.addView(ImageView(this).apply { setImageURI(android.net.Uri.parse(w.imageUris.first())); scaleType = ImageView.ScaleType.CENTER_CROP }, LinearLayout.LayoutParams(-1,170).apply { setMargins(0,8,0,8) })
         panel.addView(TextView(this).apply { text = w.title; textSize = 19f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFFFFE7A0.toInt()); setPadding(0,6,0,6) })
         panel.addView(TextView(this).apply { text = w.feeling.ifBlank { w.goal }; textSize = 14f; setTextColor(0xFFE9E4FF.toInt()) })
@@ -377,7 +397,7 @@ class MainActivity : Activity() {
         plan.addView(Button(this).apply { text = "Алхмуудаа өөрчлөх"; styleDarkButton(this); setOnClickListener { editActionSteps(w) } })
         list.addView(plan, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,0,0,10) })
         val next = steps.indices.firstOrNull { !done.contains(it) }
-        val advice = TextView(this).apply { text = "🤖  AI ҮЙЛДЛИЙН ЗӨВЛӨХ\n\nӨнөөдрийн жижиг үйлдэл:\n" + (w.nextAction.ifBlank { next?.let { steps[it] } ?: "Амжилтаа тэмдэглээрэй." }); textSize = 15f; setTextColor(gold); setPadding(16,16,16,16); background = panelBackground(18f) }
+        val advice = TextView(this).apply { text = "✦  ӨНӨӨДРИЙН ЖИЖИГ АЛХАМ\n\n" + (w.nextAction.ifBlank { next?.let { steps[it] } ?: "Амжилтаа тэмдэглээрэй." }); textSize = 15f; setTextColor(gold); setPadding(16,16,16,16); background = panelBackground(18f) }
         list.addView(advice, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,0,0,12) })
     }
 
