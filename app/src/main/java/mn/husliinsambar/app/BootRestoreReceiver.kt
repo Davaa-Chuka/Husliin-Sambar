@@ -20,7 +20,8 @@ class BootRestoreReceiver : BroadcastReceiver() {
             if (!item.optBoolean("enabled", true)) continue
             val id = item.optInt("id")
             val wish = item.optString("wish", "Миний хүсэл")
-            val alarmIntent = Intent(context, AlarmReceiver::class.java).putExtra("wish", wish).putExtra("alarmId", id)
+            val gratitude = item.optString("gratitude", "")
+            val alarmIntent = Intent(context, AlarmReceiver::class.java).putExtra("wish", wish).putExtra("gratitude", gratitude).putExtra("alarmId", id)
             val pending = PendingIntent.getBroadcast(context, id, alarmIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             if (Build.VERSION.SDK_INT >= 31 && !manager.canScheduleExactAlarms()) continue
             val repeat = item.optJSONArray("repeatDays")

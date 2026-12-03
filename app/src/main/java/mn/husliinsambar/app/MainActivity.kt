@@ -13,7 +13,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class MainActivity : Activity() {
-    data class Wish(val id: Long, val title: String, val category: String, val timeline: String, val feeling: String, val done: Boolean, val imageUris: List<String> = emptyList(), val goal: String = "", val plan: String = "", val nextAction: String = "")
+    data class Wish(val id: Long, val title: String, val category: String, val timeline: String, val feeling: String, val done: Boolean, val imageUris: List<String> = emptyList(), val goal: String = "", val plan: String = "", val nextAction: String = "", val gratitude: String = "")
     private val prefs by lazy { getSharedPreferences("wishboard", MODE_PRIVATE) }
     private lateinit var list: LinearLayout
     private lateinit var search: EditText
@@ -62,7 +62,7 @@ class MainActivity : Activity() {
         val out = mutableListOf<Wish>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            out.add(Wish(o.optLong("id"), o.optString("title"), o.optString("category", "Бусад"), o.optString("timeline", "Тодорхойгүй"), o.optString("feeling"), o.optBoolean("done"), (0 until o.optJSONArray("imageUris")?.length().orZero()).mapNotNull { j -> o.optJSONArray("imageUris")?.optString(j) }, o.optString("goal"), o.optString("plan"), o.optString("nextAction")))
+            out.add(Wish(o.optLong("id"), o.optString("title"), o.optString("category", "Бусад"), o.optString("timeline", "Тодорхойгүй"), o.optString("feeling"), o.optBoolean("done"), (0 until o.optJSONArray("imageUris")?.length().orZero()).mapNotNull { j -> o.optJSONArray("imageUris")?.optString(j) }, o.optString("goal"), o.optString("plan"), o.optString("nextAction"), o.optString("gratitude")))
         }
         return out
     }
@@ -70,7 +70,7 @@ class MainActivity : Activity() {
     private fun save(items: List<Wish>) {
         val arr = JSONArray()
         items.forEach { w ->
-            arr.put(JSONObject().put("id", w.id).put("title", w.title).put("category", w.category).put("timeline", w.timeline).put("feeling", w.feeling).put("done", w.done).put("imageUris", JSONArray(w.imageUris)).put("goal", w.goal).put("plan", w.plan).put("nextAction", w.nextAction))
+            arr.put(JSONObject().put("id", w.id).put("title", w.title).put("category", w.category).put("timeline", w.timeline).put("feeling", w.feeling).put("done", w.done).put("imageUris", JSONArray(w.imageUris)).put("goal", w.goal).put("plan", w.plan).put("nextAction", w.nextAction).put("gratitude", w.gratitude))
         }
         prefs.edit().putString("wishes_json", arr.toString()).apply()
     }
@@ -202,6 +202,7 @@ class MainActivity : Activity() {
         val goal=EditText(this).apply { hint="Энэ хүслийн хүрэх зорилго"; setText(old?.goal ?: ""); minLines=2 }
         val plan=EditText(this).apply { hint="Зорилгод хүрэх төлөвлөгөө"; setText(old?.plan ?: ""); minLines=2 }
         val nextAction=EditText(this).apply { hint="Одоо хийх дараагийн жижиг алхам"; setText(old?.nextAction ?: "") }
+        val gratitude=EditText(this).apply { hint="Сэрүүлэг дээр гарах талархлын үг"; setText(old?.gratitude ?: "Би өнөөдрийн боломждоо талархаж байна."); minLines=2 }
         editingImageUris = (old?.imageUris ?: emptyList()).toMutableList()
         imageStatusView = TextView(this).apply { text = "Зураг: ${editingImageUris.size}/3"; setTextColor(green); setPadding(0,8,0,4) }
         val pickImages = Button(this).apply { text = "Зураг сонгох (3 хүртэл)"; setOnClickListener {
@@ -210,12 +211,12 @@ class MainActivity : Activity() {
         } }
         box.addView(title); box.addView(TextView(this).apply{text="Ангилал";setTextColor(green)}); box.addView(category); box.addView(timeline); box.addView(feeling)
         box.addView(TextView(this).apply { text = "ЗОРИЛГО • ТӨЛӨВЛӨГӨӨ • ҮЙЛДЭЛ"; setTextColor(gold); setPadding(0,12,0,4) })
-        box.addView(goal); box.addView(plan); box.addView(nextAction); box.addView(pickImages); box.addView(imageStatusView)
+        box.addView(goal); box.addView(plan); box.addView(nextAction); box.addView(TextView(this).apply { text = "СЭРҮҮЛГИЙН ТАЛАРХЛЫН ҮГ"; setTextColor(gold); setPadding(0,10,0,3) }); box.addView(gratitude); box.addView(pickImages); box.addView(imageStatusView)
         AlertDialog.Builder(this).setTitle(if(old==null) "Шинэ хүсэл" else "Хүслээ засах").setView(box).setNegativeButton("Болих",null).setPositiveButton("Хадгалах"){_,_->
             val name=title.text.toString().trim()
             if(name.isNotEmpty()) {
                 val all=load()
-                val item=Wish(old?.id ?: System.currentTimeMillis(),name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(3).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString())
+                val item=Wish(old?.id ?: System.currentTimeMillis(),name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(3).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString(), gratitude.text.toString())
                 if(old==null) all.add(item) else { val idx=all.indexOfFirst{it.id==old.id}; if(idx>=0) all[idx]=item }
                 save(all); renderList()
             }
@@ -356,11 +357,11 @@ class MainActivity : Activity() {
             .apply()
         for (i in 0 until alarms.length()) {
             val o = alarms.optJSONObject(i) ?: continue
-            applyAlarm(WishAlarm(o.optInt("id"), o.optString("wish"), o.optInt("hour"), o.optInt("minute"), o.optBoolean("enabled", true), (0 until (o.optJSONArray("repeatDays")?.length() ?: 0)).mapNotNull { o.optJSONArray("repeatDays")?.optInt(it) }))
+            applyAlarm(WishAlarm(o.optInt("id"), o.optString("wish"), o.optInt("hour"), o.optInt("minute"), o.optBoolean("enabled", true), (0 until (o.optJSONArray("repeatDays")?.length() ?: 0)).mapNotNull { o.optJSONArray("repeatDays")?.optInt(it) }, o.optString("gratitude")))
         }
     }
 
-    data class WishAlarm(val id: Int, val wish: String, val hour: Int, val minute: Int, val enabled: Boolean, val repeatDays: List<Int> = emptyList())
+    data class WishAlarm(val id: Int, val wish: String, val hour: Int, val minute: Int, val enabled: Boolean, val repeatDays: List<Int> = emptyList(), val gratitude: String = "")
     private fun getAlarms(): MutableList<WishAlarm> {
         val arr = JSONArray(prefs.getString("alarms_json", "[]"))
         return (0 until arr.length()).map { i ->
@@ -370,7 +371,7 @@ class MainActivity : Activity() {
     }
     private fun saveAlarms(items: List<WishAlarm>) {
         val arr = JSONArray()
-        items.forEach { arr.put(JSONObject().put("id",it.id).put("wish",it.wish).put("hour",it.hour).put("minute",it.minute).put("enabled",it.enabled).put("repeatDays",JSONArray(it.repeatDays))) }
+        items.forEach { arr.put(JSONObject().put("id",it.id).put("wish",it.wish).put("hour",it.hour).put("minute",it.minute).put("enabled",it.enabled).put("repeatDays",JSONArray(it.repeatDays)).put("gratitude",it.gratitude)) }
         prefs.edit().putString("alarms_json",arr.toString()).apply()
     }
     private fun nextAlarmCalendar(hour: Int, minute: Int, days: List<Int>): java.util.Calendar {
@@ -391,7 +392,7 @@ class MainActivity : Activity() {
     }
     private fun applyAlarm(a: WishAlarm) {
         val am = getSystemService(ALARM_SERVICE) as AlarmManager
-        val intent = Intent(this, AlarmReceiver::class.java).putExtra("wish",a.wish).putExtra("alarmId",a.id)
+        val intent = Intent(this, AlarmReceiver::class.java).putExtra("wish",a.wish).putExtra("gratitude",a.gratitude).putExtra("alarmId",a.id)
         val pi = PendingIntent.getBroadcast(this,a.id,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         if (!a.enabled) { am.cancel(pi); pi.cancel(); return }
         val c = nextAlarmCalendar(a.hour,a.minute,a.repeatDays)
@@ -418,7 +419,8 @@ class MainActivity : Activity() {
                 .setNegativeButton("Буцах",null).setPositiveButton("Хадгалах") { _,_ ->
                     val days = selected.indices.filter { index -> selected[index] }.map { index -> index + 1 }
                     val alarms=getAlarms()
-                    val item=WishAlarm(existing?.id ?: (System.currentTimeMillis()%Int.MAX_VALUE).toInt(),wish,h,m,true,days)
+                    val gratitude = load().firstOrNull { it.title == wish }?.gratitude.orEmpty()
+                    val item=WishAlarm(existing?.id ?: (System.currentTimeMillis()%Int.MAX_VALUE).toInt(),wish,h,m,true,days,gratitude)
                     if(existing==null) alarms.add(item) else { val ix=alarms.indexOfFirst{it.id==existing.id}; if(ix>=0) alarms[ix]=item }
                     saveAlarms(alarms); applyAlarm(item)
                     Toast.makeText(this,"Сэрүүлэг хадгалагдлаа: $wish",Toast.LENGTH_LONG).show()

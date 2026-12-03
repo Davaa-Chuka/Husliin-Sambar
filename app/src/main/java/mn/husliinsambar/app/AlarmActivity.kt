@@ -11,6 +11,7 @@ class AlarmActivity : Activity() {
   super.onCreate(savedInstanceState)
   window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
   val wish=intent.getStringExtra("wish") ?: "Миний хүсэл"
+  val gratitude=intent.getStringExtra("gratitude").orEmpty().ifBlank { "Би хүсэлдээ талархаж байна.\nБи зорилгодоо итгэлтэй алхаж байна.\nМиний хүсэл биелэх боломж өдөр бүр нэмэгдэж байна." }
   val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(28,35,28,35);setBackgroundColor(0xFF12392E.toInt()) }
   root.addView(TextView(this).apply{text="✦";textSize=58f;setTextColor(0xFFC7A45B.toInt());gravity=Gravity.CENTER})
   root.addView(TextView(this).apply{text="ӨНӨӨДӨР МИНИЙ ХҮСЭЛ";textSize=15f;setTextColor(0xFFE7D9B8.toInt());gravity=Gravity.CENTER})
