@@ -1,12 +1,1 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#C7A45B" android:pathData="M54,12 L58,23 L70,24 L61,32 L64,44 L54,37 L44,44 L47,32 L38,24 L50,23 Z"/>
-    <path android:fillColor="#F6EAD0" android:pathData="M17,68 L37,42 L49,55 L60,35 L91,68 Z"/>
-    <path android:fillColor="#C7A45B" android:pathData="M37,42 L42,49 L37,48 L32,55 Z M60,35 L67,49 L60,45 L54,52 Z"/>
-    <path android:fillColor="#12392E" android:pathData="M49,55 L60,35 L72,55 L64,51 L58,59 L53,53 Z"/>
-    <path android:fillColor="#F6EAD0" android:pathData="M16,72 Q35,63 54,74 Q73,63 92,72 L92,88 Q73,79 54,89 Q35,79 16,88 Z"/>
-    <path android:fillColor="#C7A45B" android:pathData="M53,74 L55,74 L55,87 L53,87 Z"/>
-    <path android:fillColor="#C7A45B" android:pathData="M21,92 Q38,85 53,93 L53,96 Q37,89 21,96 Z M55,93 Q70,85 87,92 L87,96 Q70,89 55,96 Z"/>
-    <path android:fillColor="#C7A45B" android:pathData="M20,48 Q14,40 19,32 Q16,43 25,46 Z M88,48 Q94,40 89,32 Q92,43 83,46 Z"/>
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/app_icon_full" android:gravity="fill"/>
