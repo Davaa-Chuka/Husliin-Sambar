@@ -133,6 +133,32 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun editActionSteps(w: Wish) {
+        val current = suggestedActionSteps(w)
+        val editor = EditText(this).apply {
+            hint = "Нэг мөрөнд нэг алхам бичээрэй"
+            minLines = 7
+            setText(current.joinToString("\\n"))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Үйлдлийн алхмуудаа өөрчлөх")
+            .setMessage("Хийж болох жижиг, тодорхой үйлдлүүдийг дарааллаар нь бичээрэй.")
+            .setView(editor)
+            .setNegativeButton("Болих", null)
+            .setPositiveButton("Хадгалах") { _, _ ->
+                val updatedSteps = editor.text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }
+                if (updatedSteps.isEmpty()) {
+                    Toast.makeText(this, "Ядаж нэг алхам оруулна уу.", Toast.LENGTH_SHORT).show()
+                } else {
+                    val updated = load().map { item ->
+                        if (item.id == w.id) item.copy(actionSteps = updatedSteps, completedSteps = item.completedSteps.filter { it in updatedSteps.indices }) else item
+                    }
+                    save(updated)
+                    renderList()
+                }
+            }.show()
+    }
+
     private fun toggleActionStep(wishId: Long, stepIndex: Int, checked: Boolean) {
         val updated = load().map { item ->
             if (item.id != wishId) item else {
@@ -250,7 +276,7 @@ class MainActivity : Activity() {
                 }
                 card.addView(check)
             }
-            card.addView(Button(this).apply { text="Алхамуудаа шинэчлэх / өөрчлөх"; textSize=10f; setOnClickListener { editWish(w) } })
+            card.addView(Button(this).apply { text="Үйлдлийн алхмуудаа өөрчлөх"; textSize=10f; setOnClickListener { editActionSteps(w) } })
             if (w.imageUris.isNotEmpty()) {
                 val gallery = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 w.imageUris.take(5).forEach { uriText ->
