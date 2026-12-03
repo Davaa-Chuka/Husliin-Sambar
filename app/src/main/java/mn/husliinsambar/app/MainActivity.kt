@@ -120,7 +120,8 @@ class MainActivity : Activity() {
             return
         }
         if (tab == 1) {
-            declarationDraft = declarationDraft.ifEmpty { prefs.getString("declaration","") ?: "" }\n            val declaration = EditText(this).apply { hint="Миний амьдралын тунхаглалыг энд бичнэ…"; minLines=3; setText(declarationDraft); setTextColor(green); addTextChangedListener(SimpleWatcher { declarationDraft = text.toString() }) }
+            declarationDraft = declarationDraft.ifEmpty { prefs.getString("declaration","") ?: "" }
+            val declaration = EditText(this).apply { hint="Миний амьдралын тунхаглалыг энд бичнэ…"; minLines=3; setText(declarationDraft); setTextColor(green); addTextChangedListener(SimpleWatcher { declarationDraft = text.toString() }) }
             list.addView(TextView(this).apply { text="МИНИЙ ТУНХАГЛАЛ"; textSize=14f; setTextColor(gold); setPadding(4,12,4,4) })
             list.addView(declaration)
             list.addView(Button(this).apply { text="Тунхаглалыг хадгалах"; setOnClickListener { declarationDraft=declaration.text.toString(); prefs.edit().putString("declaration",declarationDraft).apply(); Toast.makeText(this@MainActivity,"Хадгаллаа",Toast.LENGTH_SHORT).show() } })
