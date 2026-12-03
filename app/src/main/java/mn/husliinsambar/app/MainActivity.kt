@@ -183,7 +183,7 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply { text="🌸  ХҮСЛИЙН САМБАР"; textSize=25f; setTextColor(green); typeface=Typeface.create("serif",Typeface.BOLD); gravity=Gravity.CENTER; setPadding(0,12,0,3) })
         root.addView(TextView(this).apply { text="Мөрөөдлөө төлөвлө • Үйлдлээрээ бүтээ • Баярлалаа"; textSize=14f; setTextColor(muted); gravity=Gravity.CENTER; setPadding(0,0,0,15) })
         val tabs = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
-        listOf("Бүгд", "Хүслийн самбар", "16 хичээл", "Мөрөөдлийн самбар").forEachIndexed { i, label ->
+        listOf("Бүгд", "Хүслийн самбар", "16 хичээл", "Мөрөөдлийн самбар", "Profile").forEachIndexed { i, label ->
             val b = Button(this).apply { text=label; textSize=11f; setOnClickListener { tab=i; render() } }
             tabs.addView(b, LinearLayout.LayoutParams(0,-2,1f))
         }
@@ -205,12 +205,53 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        search.visibility = if (tab == 2 || tab == 3) android.view.View.GONE else android.view.View.VISIBLE
+        search.visibility = if (tab == 2 || tab == 3 || tab == 4) android.view.View.GONE else android.view.View.VISIBLE
         renderList()
+    }
+
+
+    private fun renderProfile() {
+        val saved = try { JSONArray(prefs.getString("face_profile_photos", "[]")) } catch (_: Exception) { JSONArray() }
+        list.addView(TextView(this).apply {
+            text = "👤  МИНИЙ PROFILE"
+            textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(8,20,8,12)
+        })
+        list.addView(TextView(this).apply {
+            text = "Нүүрний лавлахыг зураг сонгож оруулахгүй. Камер нээж, апп таныг алхам бүрээр чиглүүлэн нүүрний өнцөг болон кадрын чанарыг шалгана."
+            textSize = 14f; setTextColor(muted); setPadding(8,4,8,14)
+        })
+        list.addView(TextView(this).apply {
+            text = "Бүртгэсэн өнцөг: ${saved.length()}/5"
+            textSize = 18f; typeface = Typeface.DEFAULT_BOLD; setTextColor(green); setPadding(8,8,8,8)
+        })
+        list.addView(Button(this).apply {
+            text = if (saved.length() == 5) "Нүүрний лавлахыг шинэчлэх" else "Камераар нүүрээ бүртгүүлэх"
+            setOnClickListener { startActivity(Intent(this@MainActivity, FaceProfileActivity::class.java)) }
+        })
+        list.addView(Button(this).apply {
+            text = "Нүүрний лавлахыг устгах"
+            isEnabled = saved.length() > 0
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity).setTitle("Нүүрний лавлах устгах")
+                    .setMessage("Төхөөрөмж дээр хадгалсан нүүрний лавлах зургуудыг устгах уу?")
+                    .setNegativeButton("Болих", null).setPositiveButton("Устгах") { _, _ ->
+                        for (i in 0 until saved.length()) {
+                            try { java.io.File(saved.optString(i)).delete() } catch (_: Exception) {}
+                        }
+                        prefs.edit().remove("face_profile_photos").apply()
+                        renderProfile()
+                    }.show()
+            }
+        })
+        list.addView(TextView(this).apply {
+            text = "НУУЦЛАЛ\nНүүрний лавлах зураг зөвхөн энэ төхөөрөмжийн аппын хувийн хадгалалтад үлдэнэ. Таны зөвшөөрөлгүйгээр камер асахгүй. Энэ бүртгэл нь утасны Face Unlock биш; AI зурагт таны дүрийг лавлахад зориулагдана."
+            textSize = 13f; setTextColor(muted); setPadding(8,18,8,8)
+        })
     }
 
     private fun renderList() {
         list.removeAllViews()
+        if (tab == 4) { renderProfile(); return }
         if (tab == 3) {
             val dreams = load()
             list.addView(TextView(this).apply { text = "✦  МИНИЙ МӨРӨӨДЛИЙН САМБАР"; textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(6,18,6,12) })
