@@ -1,6 +1,7 @@
 package mn.husliinsambar.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.pm.PackageManager
@@ -25,7 +26,6 @@ import java.io.File
 import java.util.concurrent.Executors
 import org.json.JSONArray
 
-@ExperimentalGetImage
 class FaceProfileActivity : ComponentActivity() {
     private lateinit var preview: PreviewView
     private lateinit var guide: TextView
@@ -74,6 +74,7 @@ class FaceProfileActivity : ComponentActivity() {
         else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
+    @SuppressLint("UnsafeOptInUsageError")
     private fun startCamera() {
         try {
             val controller = LifecycleCameraController(this).apply {
