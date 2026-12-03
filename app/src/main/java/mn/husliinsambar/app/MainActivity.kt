@@ -151,7 +151,12 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Ядаж нэг алхам оруулна уу.", Toast.LENGTH_SHORT).show()
                 } else {
                     val updated = load().map { item ->
-                        if (item.id == w.id) item.copy(actionSteps = updatedSteps, completedSteps = item.completedSteps.filter { it in updatedSteps.indices }) else item
+                        if (item.id == w.id) {
+                            val oldSteps = suggestedActionSteps(item)
+                            val checkedTexts = oldSteps.indices.filter { it in item.completedSteps }.map { oldSteps[it] }
+                            val newCompleted = updatedSteps.indices.filter { updatedSteps[it] in checkedTexts }
+                            item.copy(actionSteps = updatedSteps, completedSteps = newCompleted)
+                        } else item
                     }
                     save(updated)
                     renderList()
@@ -162,9 +167,12 @@ class MainActivity : Activity() {
     private fun toggleActionStep(wishId: Long, stepIndex: Int, checked: Boolean) {
         val updated = load().map { item ->
             if (item.id != wishId) item else {
-                val completed = item.completedSteps.toMutableSet()
-                if (checked) completed.add(stepIndex) else completed.remove(stepIndex)
-                item.copy(actionSteps = suggestedActionSteps(item), completedSteps = completed.sorted())
+                val steps = suggestedActionSteps(item)
+                val completed = item.completedSteps.filter { it in steps.indices }.toMutableSet()
+                if (stepIndex in steps.indices) {
+                    if (checked) completed.add(stepIndex) else completed.remove(stepIndex)
+                }
+                item.copy(actionSteps = steps, completedSteps = completed.sorted())
             }
         }
         save(updated)
@@ -260,12 +268,12 @@ class MainActivity : Activity() {
             card.addView(TextView(this).apply { text=(if(w.done) "✓  " else "✧  ")+w.title; textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(green) })
             card.addView(TextView(this).apply { text="${w.category}  •  ${w.timeline}\n${w.feeling}"; textSize=13f; setTextColor(muted); setPadding(0,6,0,6) })
             val steps = suggestedActionSteps(w)
-            val completed = w.completedSteps.toSet()
+            val completed = w.completedSteps.filter { it in steps.indices }.toSet()
             val progress = if (steps.isEmpty()) 0 else (completed.size * 100 / steps.size)
             card.addView(TextView(this).apply { text="ҮЙЛДЛИЙН ЗАМЫН ЗУРАГ  •  $progress%"; textSize=14f; typeface=Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,8,0,4) })
             val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max=100; this.progress=progress }
             card.addView(progressBar, LinearLayout.LayoutParams(-1,18))
-            card.addView(TextView(this).apply { text=if(progress==100) "Бүх алхмаа хийлээ! Одоо бодит үр дүнгээ шалгаад хүслээ “Биелсэн” гэж тэмдэглээрэй." else "Дараагийн жижиг алхам: ${steps.firstOrNull { steps.indexOf(it) !in completed } ?: steps.first()}"; textSize=13f; setTextColor(green); setPadding(0,6,0,5) })
+            card.addView(TextView(this).apply { text=if(progress==100) "Бүх алхмаа хийлээ! Одоо бодит үр дүнгээ шалгаад хүслээ “Биелсэн” гэж тэмдэглээрэй." else "Дараагийн жижиг алхам: ${steps.getOrNull(steps.indices.firstOrNull { it !in completed } ?: 0) ?: ""}"; textSize=13f; setTextColor(green); setPadding(0,6,0,5) })
             steps.forEachIndexed { index, step ->
                 val check = CheckBox(this).apply {
                     text="${index+1}. $step"
