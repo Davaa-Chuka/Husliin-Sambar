@@ -23,13 +23,27 @@ class BootRestoreReceiver : BroadcastReceiver() {
             val alarmIntent = Intent(context, AlarmReceiver::class.java).putExtra("wish", wish).putExtra("alarmId", id)
             val pending = PendingIntent.getBroadcast(context, id, alarmIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             if (Build.VERSION.SDK_INT >= 31 && !manager.canScheduleExactAlarms()) continue
+            val repeat = item.optJSONArray("repeatDays")
+            val days = (0 until (repeat?.length() ?: 0)).mapNotNull { j -> repeat?.optInt(j) }
             val calendar = Calendar.getInstance().apply {
                 set(Calendar.HOUR_OF_DAY, item.optInt("hour"))
                 set(Calendar.MINUTE, item.optInt("minute"))
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
-                if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
             }
+            val now = Calendar.getInstance()
+            var found = false
+            for (offset in 0..7) {
+                val test = (calendar.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) }
+                if ((days.isEmpty() && offset == 0 && test.timeInMillis > now.timeInMillis) ||
+                    (days.isEmpty() && offset == 1) ||
+                    (days.isNotEmpty() && test.get(Calendar.DAY_OF_WEEK) in days && test.timeInMillis > now.timeInMillis)) {
+                    calendar.timeInMillis = test.timeInMillis
+                    found = true
+                    break
+                }
+            }
+            if (!found) calendar.add(Calendar.DAY_OF_YEAR, 1)
             if (Build.VERSION.SDK_INT >= 23) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pending)
             else manager.setExact(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pending)
         }
