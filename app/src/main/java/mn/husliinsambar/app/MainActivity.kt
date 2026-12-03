@@ -59,7 +59,7 @@ class MainActivity : Activity() {
             tabs.addView(b, LinearLayout.LayoutParams(0,-2,1f))
         }
         root.addView(tabs)
-        search = EditText(this).apply { hint="Хүслээ хайх…"; singleLine=true; setTextColor(green); addTextChangedListener(SimpleWatcher { renderList() }) }
+        search = EditText(this).apply { hint="Хүслээ хайх…"; setSingleLine(true); setTextColor(green); addTextChangedListener(SimpleWatcher { renderList() }) }
         root.addView(search)
         val add = Button(this).apply { text="+  Шинэ хүсэл нэмэх"; setTextColor(-1); setBackgroundTintList(android.content.res.ColorStateList.valueOf(green)); setOnClickListener { editWish(null) } }
         root.addView(add)
