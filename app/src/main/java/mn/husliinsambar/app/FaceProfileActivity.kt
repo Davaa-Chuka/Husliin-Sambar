@@ -11,6 +11,7 @@ import android.widget.TextView
 import android.view.ViewGroup
 import android.graphics.Color
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -72,6 +73,7 @@ class FaceProfileActivity : ComponentActivity() {
         else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
+    @OptIn(ExperimentalGetImage::class)
     private fun startCamera() {
         try {
             val controller = LifecycleCameraController(this).apply {
