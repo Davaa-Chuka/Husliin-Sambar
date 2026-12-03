@@ -80,7 +80,7 @@ class AlarmReceiver : BroadcastReceiver() {
    context.contentResolver.openInputStream(Uri.parse(imageUri))?.use { input ->
     val bitmap = BitmapFactory.decodeStream(input)
     if (bitmap != null) builder.setStyle(Notification.BigPictureStyle().bigPicture(bitmap)
-     .bigLargeIcon(null as android.graphics.Bitmap?).setSummaryText(shown.joinToString(" · ")))
+     .bigLargeIcon(null as android.graphics.Bitmap?).setSummaryText(affirmation.take(200)))
    }
   } catch (_: Exception) { }
   nm.notify(alarmId, builder.build())
