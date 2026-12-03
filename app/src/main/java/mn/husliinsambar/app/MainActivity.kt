@@ -3,6 +3,7 @@ package mn.husliinsambar.app
 import android.app.*
 import android.content.*
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
@@ -46,6 +47,36 @@ class MainActivity : Activity() {
     private val gold = 0xFFFFD36A.toInt()
     private val cream = 0xFF080A1B.toInt()
     private val muted = 0xFFB8B5D0.toInt()
+
+    private fun panelBackground(radius: Float = 18f): GradientDrawable =
+        GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFF171A35.toInt(), 0xFF090D24.toInt())
+        ).apply {
+            cornerRadius = radius
+            setStroke(2, 0xFFFFD36A.toInt())
+        }
+
+    private fun styleGoldButton(button: Button) {
+        button.setTextColor(0xFF080A1B.toInt())
+        button.textSize = 13f
+        button.typeface = Typeface.DEFAULT_BOLD
+        button.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xFFFFE7A0.toInt(), 0xFFFFB52E.toInt())
+        ).apply { cornerRadius = 14f; setStroke(1, 0xFFFFF0B8.toInt()) }
+        button.isAllCaps = false
+        button.setPadding(10, 10, 10, 10)
+    }
+
+    private fun styleDarkButton(button: Button) {
+        button.setTextColor(0xFFF4EFFF.toInt())
+        button.textSize = 12f
+        button.typeface = Typeface.DEFAULT_BOLD
+        button.background = panelBackground(14f)
+        button.isAllCaps = false
+        button.setPadding(8, 8, 8, 8)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -179,27 +210,98 @@ class MainActivity : Activity() {
         renderList()
     }
     private fun buildScreen() {
-        val root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setBackgroundColor(cream); setPadding(18,18,18,12) }
-        root.addView(TextView(this).apply { text="🌸  ХҮСЛИЙН САМБАР"; textSize=25f; setTextColor(green); typeface=Typeface.create("serif",Typeface.BOLD); gravity=Gravity.CENTER; setPadding(0,12,0,3) })
-        root.addView(TextView(this).apply { text="Мөрөөдлөө төлөвлө • Үйлдлээрээ бүтээ • Баярлалаа"; textSize=14f; setTextColor(muted); gravity=Gravity.CENTER; setPadding(0,0,0,15) })
-        val tabs = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
-        listOf("Бүгд", "Хүслийн самбар", "16 хичээл", "Мөрөөдлийн самбар", "Profile").forEachIndexed { i, label ->
-            val b = Button(this).apply { text=label; textSize=11f; setOnClickListener { tab=i; render() } }
-            tabs.addView(b, LinearLayout.LayoutParams(0,-2,1f))
+        window.statusBarColor = 0xFF080A1B.toInt()
+        window.navigationBarColor = 0xFF080A1B.toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(cream)
+            setPadding(10, 10, 10, 8)
         }
-        root.addView(tabs)
-        search = EditText(this).apply { hint="Хүслээ хайх…"; setSingleLine(true); setTextColor(green); addTextChangedListener(SimpleWatcher { renderList() }) }
-        root.addView(search)
-        val add = Button(this).apply { text="+  Шинэ хүсэл нэмэх"; setTextColor(-1); setBackgroundTintList(android.content.res.ColorStateList.valueOf(green)); setOnClickListener { editWish(null) } }
-        root.addView(add)
-        val alarm = Button(this).apply { text="◷  Сэрүүлэг тохируулах"; setTextColor(green); setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFE7D9B8.toInt())); setOnClickListener { chooseAlarm() } }
-        root.addView(alarm)
+
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(4, 8, 4, 12)
+        }
+        brand.addView(TextView(this).apply {
+            text = "✺  ХҮСЛИЙН САМБАР"
+            textSize = 25f
+            setTextColor(gold)
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            gravity = Gravity.CENTER
+        })
+        brand.addView(TextView(this).apply {
+            text = "Мөрөөдлөө төлөвлө  •  Үйлдлээрээ бүтээ  •  Баярлалаа"
+            textSize = 12f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+        })
+        root.addView(brand)
+
+        val tabScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+        }
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        listOf("⌂  Нүүр", "♡  Хүслүүд", "☑  Төлөвлөгөө", "▥  Ахиц", "▤  Хичээл", "✧  AI зөвлөх", "◷  Сэрүүлэг", "⚙  Тохиргоо").forEachIndexed { i, label ->
+            val targetTab = when (i) { 0, 1 -> 0; 2, 3 -> 1; 4 -> 2; 5, 6, 7 -> 4; else -> 0 }
+            val b = Button(this).apply {
+                text = label
+                styleDarkButton(this)
+                if ((i == 0 && tab == 0) || (i == 2 && tab == 1) || (i == 4 && tab == 2) || (i == 7 && tab == 4)) styleGoldButton(this)
+                setOnClickListener { tab = targetTab; render() }
+            }
+            tabs.addView(b, LinearLayout.LayoutParams(-2, 54).apply { setMargins(3, 2, 3, 8) })
+        }
+        tabScroll.addView(tabs)
+        root.addView(tabScroll)
+
+        search = EditText(this).apply {
+            hint = "Хүслээ хайх…"
+            setSingleLine(true)
+            setTextColor(green)
+            setHintTextColor(muted)
+            setPadding(14, 8, 14, 8)
+            background = panelBackground(14f)
+            addTextChangedListener(SimpleWatcher { renderList() })
+        }
+        root.addView(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 2, 0, 8) })
+
+        val primaryActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val add = Button(this).apply {
+            text = "+  Хүсэл нэмэх"
+            styleGoldButton(this)
+            setOnClickListener { editWish(null) }
+        }
+        primaryActions.addView(add, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(2, 2, 4, 6) })
+        val alarm = Button(this).apply {
+            text = "◷  Сэрүүлэг"
+            styleDarkButton(this)
+            setOnClickListener { chooseAlarm() }
+        }
+        primaryActions.addView(alarm, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(4, 2, 2, 6) })
+        root.addView(primaryActions)
+
         val backup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        backup.addView(Button(this).apply { text = "Нөөцлөх (зурагтай)"; textSize = 11f; setOnClickListener { exportBackup() } }, LinearLayout.LayoutParams(0, -2, 1f))
-        backup.addView(Button(this).apply { text = "Сэргээх"; textSize = 11f; setOnClickListener { importBackup() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        backup.addView(Button(this).apply {
+            text = "Нөөцлөх"
+            styleDarkButton(this)
+            setOnClickListener { exportBackup() }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(2, 0, 4, 6) })
+        backup.addView(Button(this).apply {
+            text = "Сэргээх"
+            styleDarkButton(this)
+            setOnClickListener { importBackup() }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(4, 0, 2, 6) })
         root.addView(backup)
-        list = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-        val scroll=ScrollView(this); scroll.addView(list); root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply { clipToPadding = false; setPadding(0, 2, 0, 12) }
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         render()
     }
@@ -275,7 +377,7 @@ class MainActivity : Activity() {
             val done = readLessons
             list.addView(TextView(this).apply { text="✧ 16 ХИЧЭЭЛ  •  ${done.size}/16 уншсан"; textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(green); setPadding(8,18,8,12) })
             lessons.forEachIndexed { index, lesson ->
-                val row = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(14,12,14,12); setBackgroundColor(0xFF171A35.toInt()) }
+                val row = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(14,12,14,12); background=panelBackground(14f) }
                 row.addView(TextView(this).apply { text="${if(done.contains(index.toString())) "✓" else "${index+1}."}  ${lesson.first}"; textSize=16f; setTextColor(green); typeface=Typeface.DEFAULT_BOLD })
                 row.addView(TextView(this).apply { text=lesson.second.take(105)+"…"; textSize=13f; setTextColor(muted); setPadding(0,5,0,0) })
                 row.setOnClickListener {
@@ -305,7 +407,7 @@ class MainActivity : Activity() {
         listOf("Бүгд","Хүлээгдэж буй","Биелсэн").forEach { f -> filters.addView(Button(this).apply { text=f; textSize=10f; setOnClickListener { filter=f; renderList() } }, LinearLayout.LayoutParams(0,-2,1f)) }
         list.addView(filters)
         items.forEach { w ->
-            val card = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,14,16,12); setBackgroundColor(0xFFFFFFFF.toInt()) }
+            val card = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(14,14,14,12); background=panelBackground(18f) }
             card.addView(TextView(this).apply { text=(if(w.done) "✓  " else "✧  ")+w.title; textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(green) })
             card.addView(TextView(this).apply { text="${w.category}  •  ${w.timeline}\n${w.feeling}"; textSize=13f; setTextColor(muted); setPadding(0,6,0,6) })
             val steps = suggestedActionSteps(w)
