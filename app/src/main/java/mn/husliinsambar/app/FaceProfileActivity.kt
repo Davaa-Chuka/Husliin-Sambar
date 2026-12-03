@@ -36,7 +36,9 @@ class FaceProfileActivity : Activity() {
     private var poseIndex = 0
     @Volatile private var poseReady = false
     @Volatile private var analyzing = false
+    @Volatile private var detectorCreated = false
     private val detector by lazy {
+        detectorCreated = true
         val options = FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
             .enableTracking()
@@ -85,7 +87,7 @@ class FaceProfileActivity : Activity() {
             }
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, previewUseCase, imageCapture, analysis)
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, *arrayOf(previewUseCase, imageCapture!!, analysis))
                 status.text="Нүүрээ хүрээний голд байрлуулж, зааврын дагуу аажуухан хөдөлгөнө үү."
             } catch (e: Exception) { status.text="Камер нээж чадсангүй: ${e.localizedMessage}" }
         }, ContextCompat.getMainExecutor(this))
@@ -152,5 +154,5 @@ class FaceProfileActivity : Activity() {
         else { status.text="Камер ашиглах зөвшөөрөлгүй тул нүүр бүртгэл эхэлсэнгүй."; capture.isEnabled=false }
     }
 
-    override fun onDestroy() { super.onDestroy(); executor.shutdown(); detector.close() }
+    override fun onDestroy() { super.onDestroy(); executor.shutdown(); if (detectorCreated) detector.close() }
 }
