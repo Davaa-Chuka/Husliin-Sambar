@@ -351,9 +351,38 @@ class MainActivity : Activity() {
         })
     }
 
+
+    private fun renderMobileHome() {
+        val w = load().firstOrNull() ?: return
+        val steps = suggestedActionSteps(w)
+        val done = w.completedSteps.filter { it in steps.indices }.toSet()
+        val pct = if (steps.isEmpty()) 0 else done.size * 100 / steps.size
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14,14,14,14); background = panelBackground(18f) }
+        panel.addView(TextView(this).apply { text = if (w.done) "✓  ХҮСЭЛ БИЕЛСЭН" else "✧  МИНИЙ ОНЦЛОХ ХҮСЭЛ"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold) })
+        if (w.imageUris.isNotEmpty()) panel.addView(ImageView(this).apply { setImageURI(android.net.Uri.parse(w.imageUris.first())); scaleType = ImageView.ScaleType.CENTER_CROP }, LinearLayout.LayoutParams(-1,170).apply { setMargins(0,8,0,8) })
+        panel.addView(TextView(this).apply { text = w.title; textSize = 19f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFFFFE7A0.toInt()); setPadding(0,6,0,6) })
+        panel.addView(TextView(this).apply { text = w.feeling.ifBlank { w.goal }; textSize = 14f; setTextColor(0xFFE9E4FF.toInt()) })
+        panel.addView(Button(this).apply { text = "Хүслээ засах"; styleDarkButton(this); setOnClickListener { editWish(w) } })
+        list.addView(panel, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,8,0,10) })
+        val plan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14,14,14,14); background = panelBackground(18f) }
+        plan.addView(TextView(this).apply { text = "◎  ҮЙЛДЛИЙН ТӨЛӨВЛӨГӨӨ                         " + pct + "%"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold) })
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = pct }
+        plan.addView(bar, LinearLayout.LayoutParams(-1,12).apply { setMargins(0,8,0,8) })
+        steps.forEachIndexed { i, step ->
+            val cb = CheckBox(this).apply { text = (i + 1).toString() + ".  " + step; textSize = 13f; setTextColor(0xFFE9E4FF.toInt()); isChecked = done.contains(i); setOnCheckedChangeListener { _, checked -> toggleActionStep(w.id,i,checked) } }
+            plan.addView(cb)
+        }
+        plan.addView(Button(this).apply { text = "Алхмуудаа өөрчлөх"; styleDarkButton(this); setOnClickListener { editActionSteps(w) } })
+        list.addView(plan, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,0,0,10) })
+        val next = steps.indices.firstOrNull { !done.contains(it) }
+        val advice = TextView(this).apply { text = "🤖  AI ҮЙЛДЛИЙН ЗӨВЛӨХ\n\nӨнөөдрийн жижиг үйлдэл:\n" + (w.nextAction.ifBlank { next?.let { steps[it] } ?: "Амжилтаа тэмдэглээрэй." }); textSize = 15f; setTextColor(gold); setPadding(16,16,16,16); background = panelBackground(18f) }
+        list.addView(advice, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,0,0,12) })
+    }
+
     private fun renderList() {
         list.removeAllViews()
         if (tab == 4) { renderProfile(); return }
+        if (tab == 0) renderMobileHome()
         if (tab == 3) {
             val dreams = load()
             list.addView(TextView(this).apply { text = "✦  МИНИЙ МӨРӨӨДЛИЙН САМБАР"; textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(6,18,6,12) })
