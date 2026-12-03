@@ -13,9 +13,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
-import androidx.camera.core.Preview
-import androidx.camera.core.UseCaseGroup
-import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.lifecycle.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -31,7 +29,7 @@ class FaceProfileActivity : Activity() {
     private lateinit var guide: TextView
     private lateinit var status: TextView
     private lateinit var capture: Button
-    private var imageCapture: ImageCapture? = null
+    private var cameraController: LifecycleCameraController? = null
     private val executor = Executors.newSingleThreadExecutor()
     private val poses = listOf("УРДААС ХАРНА УУ", "БАРУУН ТИЙШЭЭ АЯАРХАН ЭРГЭНЭ ҮҮ", "ЗҮҮН ТИЙШЭЭ АЯАРХАН ЭРГЭНЭ ҮҮ", "БАГА ЗЭРЭГ ДЭЭШ ХАРНА УУ", "БАГА ЗЭРЭГ ДООШ ХАРНА УУ")
     private var poseIndex = 0
@@ -67,16 +65,15 @@ class FaceProfileActivity : Activity() {
     }
 
     private fun startCamera() {
-        val providerFuture = ProcessCameraProvider.getInstance(this)
-        providerFuture.addListener({
-            val provider = providerFuture.get()
-            val previewUseCase = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
-            val captureUseCase = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
-            imageCapture = captureUseCase
-            val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-            analysis.setAnalyzer(executor) { proxy ->
+        try {
+            val controller = LifecycleCameraController(this).apply {
+                cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
+                imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
+                imageCaptureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+            }
+            controller.setImageAnalysisAnalyzer(executor) { proxy ->
                 val media = proxy.image
-                if (media == null || analyzing) { proxy.close(); return@setAnalyzer }
+                if (media == null || analyzing) { proxy.close(); return@setImageAnalysisAnalyzer }
                 analyzing = true
                 val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
                 detector.process(input)
@@ -87,17 +84,13 @@ class FaceProfileActivity : Activity() {
                     .addOnFailureListener { runOnUiThread { status.text="Нүүр илрүүлэхэд алдаа гарлаа. Гэрлээ сайжруулж дахин оролдоно уу." } }
                     .addOnCompleteListener { analyzing=false; proxy.close() }
             }
-            try {
-                provider.unbindAll()
-                val useCaseGroup = UseCaseGroup.Builder()
-                    .addUseCase(previewUseCase)
-                    .addUseCase(captureUseCase)
-                    .addUseCase(analysis)
-                    .build()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, useCaseGroup)
-                status.text="Нүүрээ хүрээний голд байрлуулж, зааврын дагуу аажуухан хөдөлгөнө үү."
-            } catch (e: Exception) { status.text="Камер нээж чадсангүй: ${e.localizedMessage}" }
-        }, ContextCompat.getMainExecutor(this))
+            cameraController = controller
+            preview.controller = controller
+            controller.bindToLifecycle(this)
+            status.text="Нүүрээ хүрээний голд байрлуулж, зааврын дагуу аажуухан хөдөлгөнө үү."
+        } catch (e: Exception) {
+            status.text="Камер нээж чадсангүй: ${e.localizedMessage}"
+        }
     }
 
     private fun updatePose(yaw: Float?, pitch: Float?, hasFace: Boolean) {
@@ -131,7 +124,7 @@ class FaceProfileActivity : Activity() {
         val dir=File(filesDir,"face_profile").apply { mkdirs() }
         val file=File(dir,"face_${poseIndex+1}.jpg")
         val options=ImageCapture.OutputFileOptions.Builder(file).build()
-        imageCapture?.takePicture(options, ContextCompat.getMainExecutor(this), object: ImageCapture.OnImageSavedCallback {
+        cameraController?.takePicture(options, ContextCompat.getMainExecutor(this), object: ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                 val prefs=getSharedPreferences("wishboard", MODE_PRIVATE)
                 val arr=try { JSONArray(prefs.getString("face_profile_photos","[]")) } catch (_:Exception) { JSONArray() }
@@ -161,5 +154,11 @@ class FaceProfileActivity : Activity() {
         else { status.text="Камер ашиглах зөвшөөрөлгүй тул нүүр бүртгэл эхэлсэнгүй."; capture.isEnabled=false }
     }
 
-    override fun onDestroy() { super.onDestroy(); executor.shutdown(); if (detectorCreated) detector.close() }
+    override fun onDestroy() {
+        cameraController?.clearImageAnalysisAnalyzer()
+        cameraController?.unbind()
+        executor.shutdown()
+        if (detectorCreated) detector.close()
+        super.onDestroy()
+    }
 }
