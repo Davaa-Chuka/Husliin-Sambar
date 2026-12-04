@@ -45,6 +45,9 @@ class FaceProfileActivity : ComponentActivity() {
     private var stablePoseFrames = 0
     private val requiredStableFrames = 5
     @Volatile private var analyzing = false
+    @Volatile private var lastFaceUpdateAt = 0L
+    @Volatile private var latestYaw: Float? = null
+    @Volatile private var latestPitch: Float? = null
     @Volatile private var detectorCreated = false
     private val detector by lazy {
         detectorCreated = true
@@ -89,10 +92,16 @@ class FaceProfileActivity : ComponentActivity() {
                 val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
                 detector.process(input)
                     .addOnSuccessListener { faces ->
-                        val face = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
+                        // Multiple faces make the intended profile owner ambiguous; require exactly one.
+                        val face = faces.singleOrNull()
                         runOnUiThread { updatePose(face?.headEulerAngleY, face?.headEulerAngleX, face != null) }
                     }
-                    .addOnFailureListener { runOnUiThread { status.text="Нүүр илрүүлэхэд алдаа гарлаа. Гэрлээ сайжруулж дахин оролдоно уу." } }
+                    .addOnFailureListener {
+                        runOnUiThread {
+                            updatePose(null, null, false)
+                            status.text="Нүүр илрүүлэхэд алдаа гарлаа. Гэрлээ сайжруулж дахин оролдоно уу."
+                        }
+                    }
                     .addOnCompleteListener { analyzing=false; proxy.close() }
             }
             cameraController = controller
@@ -106,9 +115,13 @@ class FaceProfileActivity : ComponentActivity() {
 
     private fun updatePose(yaw: Float?, pitch: Float?, hasFace: Boolean) {
         if (poseIndex >= poses.size) return
+        lastFaceUpdateAt = android.os.SystemClock.elapsedRealtime()
+        latestYaw = yaw
+        latestPitch = pitch
         if (!hasFace || yaw == null || pitch == null) {
+            stablePoseFrames = 0
             poseReady=false; capture.isEnabled=false
-            status.text="Нүүр илрээгүй байна. Нүүрээ гэрэлтэй орчинд, камерын голд байрлуулна уу."
+            status.text="Нэг л нүүр илэрсэн байх ёстой. Нүүрээ гэрэлтэй орчинд, камерын голд байрлуулна уу."
             return
         }
         val good = when(poseIndex) {
@@ -136,7 +149,24 @@ class FaceProfileActivity : ComponentActivity() {
     }
 
     private fun captureCurrentPose() {
-        if (!poseReady || poseIndex >= poses.size) return
+        if (poseIndex >= poses.size) return
+        val yaw = latestYaw
+        val pitch = latestPitch
+        val fresh = android.os.SystemClock.elapsedRealtime() - lastFaceUpdateAt <= 1000L
+        val stillCorrect = yaw != null && pitch != null && when (poseIndex) {
+            0 -> kotlin.math.abs(yaw) < 12 && kotlin.math.abs(pitch) < 12
+            1 -> yaw > 18
+            2 -> yaw < -18
+            3 -> pitch > 12
+            else -> pitch < -12
+        }
+        if (!poseReady || !fresh || !stillCorrect) {
+            stablePoseFrames = 0
+            poseReady = false
+            capture.isEnabled = false
+            status.text = "Байрлал өөрчлөгдсөн байна. Зааврын дагуу дахин 5 тогтвортой кадр барина уу."
+            return
+        }
         capture.isEnabled=false
         val dir=File(filesDir,"face_profile").apply { mkdirs() }
         val file=File(dir,"face_${poseIndex+1}.jpg")
