@@ -1206,12 +1206,13 @@ class MainActivity : Activity() {
         data.clipData?.let { clip -> for (i in 0 until clip.itemCount) chosen.add(clip.getItemAt(i).uri) } ?: data.data?.let { chosen.add(it) }
         val existing = editingImageUris.toSet()
         val newUris = chosen.distinct().filterNot { it.toString() in existing }
-        newUris.take((5 - editingImageUris.size).coerceAtLeast(0)).forEach { uri ->
+        val availableSlots = (5 - editingImageUris.size).coerceAtLeast(0)
+        newUris.take(availableSlots).forEach { uri ->
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             editingImageUris.add(uri.toString())
         }
         imageStatusView?.text = "📷  ХҮСЛИЙН ЗУРАГ: " + editingImageUris.size + "/5"
-        if (newUris.size > (5 - (editingImageUris.size - newUris.size).coerceAtLeast(0))) {
+        if (newUris.size > availableSlots) {
             Toast.makeText(this, "Нэг хүсэлд хамгийн ихдээ 5 зураг нэмнэ.", Toast.LENGTH_SHORT).show()
         }
     }
