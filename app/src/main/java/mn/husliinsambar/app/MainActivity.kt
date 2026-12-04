@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         val editor = EditText(this).apply {
             hint = "Нэг мөрөнд нэг алхам бичээрэй"
             minLines = 7
-            setText(current.joinToString("\\n"))
+            setText(current.joinToString("\n"))
         }
         AlertDialog.Builder(this)
             .setTitle("Үйлдлийн алхмуудаа өөрчлөх")
