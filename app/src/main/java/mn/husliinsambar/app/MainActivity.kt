@@ -51,6 +51,24 @@ class MainActivity : Activity() {
         "Өөрийгөө урамшуулах" to "Жижиг амжилтаа тэмдэглэ. Өөртөө тохирсон эрүүл урамшуулал өгч, амралт болон эрч хүчээ хамгаал. Бусадтай бус, өмнөх өөртэйгөө харьцуул.",
         "Үйлдлээ эхлүүлэх" to "Төгс мөчийг хүлээх хэрэггүй. Өнөөдөр 5 минутын дотор хийж болох эхний алхмаа сонгоод хий. Хүсэл бодит болох эхлэл нь тогтмол үйлдэл юм."
     )
+    private val lessonDetails = listOf(
+        "Хүсэл бол ерөнхий мөрөөдөл биш, өөрийн үнэт зүйлтэй холбоотой тодорхой үр дүн юм. Нэг хүсэлд нэг гол үр дүн сонго. Өөрийн хянаж чадах үйлдлээ ялгаж бич.\\n\\nАлхам: 1) Юуг хүсэж байгаагаа нэг өгүүлбэрээр бич. 2) Яагаад чухлыг нь тайлбарла. 3) Ямар бодит өөрчлөлт гарахыг тодорхойл.\\n\\nДасгал: “Би ______ хугацаанд ______ үр дүнд хүрэхийн тулд ______ үйлдлийг хийнэ.”",
+        "Шалтгаан нь хүнд хэцүү үед зорилгоо санахад тусалдаг. Өөрөөсөө “Яагаад энэ надад чухал вэ?”, “Энэ биелбэл хэнд, юунд сайн нөлөөтэй вэ?” гэж асуу. Бусдын хүлээлтээр бус өөрийн үнэт зүйлээр шалга.\\n\\nДасгал: Яагаад гэдэг асуултад 5 удаа дараалан хариулж, хамгийн гүн шалтгаанаа ол.",
+        "Зорилго биелсэн үеийн дүр зургийг тайван төсөөл. Хаана байгаа, юу өөрчлөгдсөн, ямар мэдрэмж төрж байгааг нэрлэ. Дараа нь өнөөдрийн бодит алхамтай холбож бич. Төсөөлөл дангаараа үр дүнг батлахгүй.\\n\\nДасгал: 2 минут төсөөлөөд, дараа нь өнөөдөр хийх нэг үйлдлээ бич.",
+        "Өөртөө итгэх итгэл нь жижиг амлалтаа биелүүлж хуримтлуулсан нотолгооноос ургана. Хэт том амлалт өгөхөөс илүү биелүүлж чадах жижиг алхам сонго. Алдаа гарвал өөрийгөө буруутгалгүй, юуг өөрчлөхөө ол.\\n\\nДасгал: 7 өдөр дараалан өдөр бүр 5–15 минут хийх нэг үйлдэл сонго.",
+        "“Би чадахгүй” гэх бодлыг баримт гэж шууд хүлээж авах хэрэггүй. Бодол, мэдрэмж, баримтыг тусад нь хар. Өөрөөсөө эсрэг нотолгоо болон илүү бодитой тайлбарыг асуу.\\n\\nДасгал: Хязгаарласан бодлоо бичээд “Үүнийг батлах баримт юу вэ? Өөр ямар тайлбар байж болох вэ?” гэж хариул.",
+        "Хэмжигдэхүйц зорилго ахицаа шалгахад тусалдаг. SMART зарчимд тодорхой, хэмжиж болох, хүрч болох, ач холбогдолтой, хугацаатай байдлыг ашиглана. Хугацааг бодит боломждоо тааруулж, том зорилгыг үе шат болго.\\n\\nДасгал: Тоо, шалгуур, хугацаа оруулсан нэг өгүүлбэр болгон зорилгоо дахин бич.",
+        "Төлөвлөгөөг 3–5 гол алхамд хуваа. Алхам бүрт хэзээ, хаана, ямар нөөц хэрэгтэйг бич. Саад гарвал ямар өөр хувилбар сонгохоо урьдчилан төлөвлө.\\n\\nДасгал: “Хэрэв ______ тохиолдвол би ______ хийнэ” гэсэн 2 төлөвлөгөө бич.",
+        "Дадал тогтоохын тулд шинэ үйлдлийг тогтмол хийдэг зүйлтэйгээ холбо. Эхний хувилбарыг маш жижиг байлгаж, хийсэн эсэхээ тэмдэглэ. Тасалдсан өдөр өөрийгөө буруутгахгүйгээр дараагийн боломж дээр үргэлжлүүл.\\n\\nДасгал: Өдөр бүрийн тогтсон дохио сонгоод түүнээс хойш 5 минутын үйлдэл хий.",
+        "Талархал нь бэрхшээлийг үгүйсгэх биш, байгаа сайн зүйлээ анзаарах дадал юм. Бодит, тодорхой зүйлд таларх. Хүсэлдээ хүрэхийн тулд хийсэн өөрийн хүчин чармайлтыг ч үнэл.\\n\\nДасгал: Орой бүр өнөөдөр болсон 3 сайн зүйл, өөрийн хийсэн 1 зөв алхмыг бич.",
+        "Саадыг урьдчилан таамаглаж, тус бүрт нь шийдэл бэлд. Саад нь цаг, мөнгө, мэдлэг, эрч хүч, орчин эсвэл айдас байж болно. Хянаж чадах зүйлдээ анхаар.\\n\\nДасгал: Болзошгүй 3 саад, тэдгээрт хэрэглэх 3 “хэрэв-тэгвэл” төлөвлөгөө гарга.",
+        "Орчин нь үйлдлийг амар эсвэл хэцүү болгодог. Хэрэгтэй зүйлээ урьдчилан бэлдэж, саад болдог зүйлсийг багасга. Дэмждэг хүнтэй зорилгоо хуваалцаж болно.\\n\\nДасгал: Өнөөдөр зорилгодоо туслах нэг зүйлийг ойртуулж, нэг саадыг холдуул.",
+        "Өдөрт хийх ажлаа бүгдийг зэрэг эхлүүлэхийн оронд хамгийн чухал нэг алхмыг сонго. Тодорхой хугацааны богино төвлөрөл, амралтыг ээлжлүүл.\\n\\nДасгал: Маргаашийн хамгийн чухал 1 ажлыг өнөө орой бичиж, хийх цагийг нь товло.",
+        "Ахицын хэмжүүрээ урьдчилан сонго. Долоо хоног бүр хийсэн үйлдэл, гарсан үр дүн, сурсан зүйл, өөрчлөх зүйлээ шалга. Зөвхөн эцсийн үр дүнгээр өөрийгөө бүү дүгнэ.\\n\\nДасгал: Долоо хоногийн 10 минутын үнэлгээ хийж, дараагийн долоо хоногийн нэг сайжруулалтыг сонго.",
+        "Төлөвлөгөө өөрчлөгдөх нь бүтэлгүйтэл биш. Шинэ мэдээлэл, нөхцөлд үндэслэн арга замаа засаж болно. Харин гол үнэт зүйл, зорилгын утгыг дахин нягтал.\\n\\nДасгал: Одоогийн арга ажиллахгүй байвал туршиж болох хоёр өөр хувилбар бич.",
+        "Урамшуулал нь бодит ахицыг тэмдэглэхэд тусална. Өөрт тохирсон эрүүл, боломжийн урамшуулал сонго. Бусадтай харьцуулахын оронд өөрийн өмнөх ахицтай харьцуул.\\n\\nДасгал: Энэ долоо хоногийн жижиг амжилтаа нэрлээд өөртөө таатай амралт төлөвлө.",
+        "Эхлэхийн тулд төгс нөхцөл хүлээх шаардлагагүй. Эхний алхмыг 5 минутын хэмжээнд жижигрүүл. Хийсний дараа дараагийн алхмаа сонго.\\n\\nДасгал: Энэ хичээлийг дуусмагц хийх 5 минутын бодит үйлдлээ бичээд одоо эхэл."
+    )
     private val green = 0xFFE9E4FF.toInt()
     private val gold = 0xFFFFD36A.toInt()
     private val cream = 0xFF080A1B.toInt()
@@ -824,22 +842,47 @@ class MainActivity : Activity() {
         }
         if (tab == 2) {
             val done = readLessons
-            list.addView(TextView(this).apply { text="✧ 16 ХИЧЭЭЛ  •  ${done.size}/16 уншсан"; textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(green); setPadding(8,18,8,12) })
+            list.addView(TextView(this).apply {
+                text="✦  МӨРӨӨДЛӨӨ БОДИТ БОЛГОХ  •  16 ХИЧЭЭЛ"
+                textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(8,18,8,6)
+            })
+            list.addView(TextView(this).apply {
+                text="${done.size}/16 хичээл үзсэн  •  Хүсэл бичихээс эхлээд бодит үйлдэл болгох хүртэл"
+                textSize=13f; setTextColor(muted); setPadding(8,0,8,12)
+            })
+            val progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
+                max=16; progress=done.size
+                progressTintList=android.content.res.ColorStateList.valueOf(0xFFFFC857.toInt())
+            }
+            list.addView(progressBar,LinearLayout.LayoutParams(-1,12).apply { setMargins(8,0,8,14) })
             lessons.forEachIndexed { index, lesson ->
-                val row = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(14,12,14,12); background=panelBackground(14f) }
-                row.addView(TextView(this).apply { text="${if(done.contains(index.toString())) "✓" else "${index+1}."}  ${lesson.first}"; textSize=16f; setTextColor(green); typeface=Typeface.DEFAULT_BOLD })
-                row.addView(TextView(this).apply { text=lesson.second.take(105)+"…"; textSize=13f; setTextColor(muted); setPadding(0,5,0,0) })
-                row.setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity).setTitle("${index+1}. ${lesson.first}").setMessage(lesson.second)
-                        .setNegativeButton("Хаах",null)
-                        .setPositiveButton(if(done.contains(index.toString())) "Уншсаныг буцаах" else "Уншлаа") { _, _ ->
-                            val updated=readLessons.toMutableSet()
-                            if(updated.contains(index.toString())) updated.remove(index.toString()) else updated.add(index.toString())
-                            prefs.edit().putStringSet("read_lessons",updated).apply()
-                            renderList()
-                        }.show()
+                val accent = listOf(0xFF7357C8,0xFF167F78,0xFFB46A42,0xFF176DB5)[index%4].toInt()
+                val row=LinearLayout(this).apply {
+                    orientation=LinearLayout.VERTICAL; setPadding(14,14,14,13)
+                    background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(0xFF282044.toInt(),0xFF10172D.toInt())
+                    ).apply { cornerRadius=20f; setStroke(2,accent) }
                 }
-                val lp=LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,7,0,0); list.addView(row,lp)
+                row.addView(TextView(this).apply {
+                    text="${if(done.contains(index.toString())) "✓  " else "✦  "}${index+1}. ${lesson.first}"
+                    textSize=17f; typeface=Typeface.DEFAULT_BOLD; setTextColor(0xFFFFDFA0.toInt())
+                })
+                row.addView(TextView(this).apply {
+                    text=lesson.second
+                    textSize=14f; setTextColor(0xFFD2CDE3.toInt()); setPadding(0,8,0,8)
+                })
+                val buttons=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
+                buttons.addView(Button(this).apply {
+                    text="✧  Хичээл үзэх"; styleAccentButton(this,accent)
+                    setOnClickListener { showLessonDetail(index) }
+                },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(0,3,4,3) })
+                buttons.addView(Button(this).apply {
+                    text="⌕  Интернэтээс хайх"; styleAccentButton(this,0xFF414568.toInt())
+                    setOnClickListener { openIdeaSearch("https://www.google.com/search?q=", lesson.first + " хүсэл зорилгоо тодорхойлох") }
+                },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(4,3,0,3) })
+                row.addView(buttons)
+                row.setOnClickListener { showLessonDetail(index) }
+                list.addView(row,LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,7,0,7) })
             }
             return
         }
@@ -1070,6 +1113,33 @@ class MainActivity : Activity() {
             setTextColor(0xFFFFFFFF.toInt())
         })
         parent.addView(header, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 14, 0, 8) })
+    }
+
+    private fun showLessonDetail(index: Int) {
+        val lesson=lessons[index]
+        val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(18,10,18,10) }
+        content.addView(TextView(this).apply {
+            text="✦  ${index+1}-Р ХИЧЭЭЛ"
+            textSize=13f; typeface=Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,0,0,8)
+        })
+        content.addView(TextView(this).apply {
+            text=lessonDetails[index]
+            textSize=16f; setTextColor(0xFFF0ECFA.toInt()); setLineSpacing(5f,1f)
+        })
+        val scroll=ScrollView(this).apply { addView(content) }
+        val dialog=AlertDialog.Builder(this).setTitle(lesson.first).setView(scroll)
+            .setNegativeButton("Хаах",null)
+            .setPositiveButton("Интернэтээс дэлгэрүүлэх") { _, _ ->
+                openIdeaSearch("https://www.google.com/search?q=", lesson.first + " goal setting practical guide research")
+            }.create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF282044.toInt(),0xFF10172D.toInt())
+            ).apply { cornerRadius=22f; setStroke(2,0xFFFFD36A.toInt()) })
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { styleGoldButton(it) }
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { styleDarkButton(it) }
+        }
+        dialog.show()
     }
 
     private fun editWish(old: Wish?) {
