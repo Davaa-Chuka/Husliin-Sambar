@@ -43,7 +43,7 @@ class FaceProfileActivity : ComponentActivity() {
     private var poseIndex = 0
     @Volatile private var poseReady = false
     private var stablePoseFrames = 0
-    private val requiredStableFrames = 5
+    private val requiredStableFrames = 3
     @Volatile private var analyzing = false
     @Volatile private var lastFaceUpdateAt = 0L
     @Volatile private var latestYaw: Float? = null
@@ -172,7 +172,7 @@ class FaceProfileActivity : ComponentActivity() {
             stablePoseFrames = 0
             poseReady = false
             capture.isEnabled = false
-            status.text = "Байрлал өөрчлөгдсөн байна. Зааврын дагуу дахин 5 тогтвортой кадр барина уу."
+            status.text = "Байрлал өөрчлөгдсөн байна. Зааврын дагуу дахин 3 тогтвортой кадр барина уу."
             return
         }
         capture.isEnabled=false
