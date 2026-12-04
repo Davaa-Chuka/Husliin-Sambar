@@ -868,7 +868,12 @@ class MainActivity : Activity() {
             })
         }
         items.forEach { w ->
-            val card = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(14,14,14,12); background=panelBackground(18f) }
+            val card = LinearLayout(this).apply {
+                orientation=LinearLayout.VERTICAL; setPadding(10,10,10,12)
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(0xFF282044.toInt(), 0xFF10172D.toInt(), 0xFF1C1838.toInt())
+                ).apply { cornerRadius=24f; setStroke(2,0xFFFFD36A.toInt()) }
+            }
             val steps = suggestedActionSteps(w)
             val progress = WishProgress.percent(steps.size, w.completedSteps)
             if (w.imageUris.isNotEmpty()) {
@@ -914,28 +919,41 @@ class MainActivity : Activity() {
                     setPadding(0, 18, 0, 18)
                 })
             }
-            card.addView(TextView(this).apply { text="${w.category}  •  ${w.timeline}\n${w.feeling}"; textSize=13f; setTextColor(muted); setPadding(0,6,0,6) })
-            val actions=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
-            actions.addView(Button(this).apply { text=if(w.done) "Буцаах" else "Биелсэн"; textSize=10f; setOnClickListener { save(load().map { if(it.id==w.id) it.copy(done=!it.done) else it }); renderList() } })
-            actions.addView(Button(this).apply { text="Засах"; textSize=10f; setOnClickListener { editWish(w) } })
-            actions.addView(Button(this).apply { text="Устгах"; textSize=10f; setOnClickListener { AlertDialog.Builder(this@MainActivity).setMessage("Энэ хүслийг устгах уу? Холбогдсон сэрүүлгүүд мөн устна.").setNegativeButton("Болих",null).setPositiveButton("Устгах"){_,_->
-                save(load().filterNot{it.id==w.id})
-                val alarms = getAlarms()
-                val removed = alarms.filter { it.wish == w.title }
-                val manager = getSystemService(ALARM_SERVICE) as AlarmManager
-                removed.forEach { alarm ->
-                    val alarmIntent = Intent(this@MainActivity, AlarmReceiver::class.java)
-                    val pending = PendingIntent.getBroadcast(this@MainActivity, alarm.id, alarmIntent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
-                    if (pending != null) manager.cancel(pending)
-                }
-                saveAlarms(alarms.filterNot { it.wish == w.title })
-                renderList()
-            }.show() } })
-            actions.addView(Button(this).apply { text="Үйлдэл • ${progress}%"; textSize=10f; setOnClickListener { showActionPlanDialog(w) } })
-            actions.addView(Button(this).apply { text="Сэрүүлэг"; textSize=10f; setOnClickListener { scheduleFor(w.title, null) } })
-            actions.addView(Button(this).apply { text="Google"; textSize=10f; setOnClickListener { openIdeaSearch("https://www.google.com/search?q=", w.title) } })
-            actions.addView(Button(this).apply { text="YouTube"; textSize=10f; setOnClickListener { openIdeaSearch("https://www.youtube.com/results?search_query=", w.title) } })
-            card.addView(actions)
+            val metaStrip=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(6,8,6,2) }
+            metaStrip.addView(TextView(this).apply { text="◎  ${w.category}"; textSize=12f; typeface=Typeface.DEFAULT_BOLD; setTextColor(0xFFFFD36A.toInt()) },LinearLayout.LayoutParams(0,-2,1f))
+            metaStrip.addView(TextView(this).apply { text="◷  ${w.timeline}"; textSize=12f; setTextColor(0xFFC8C0E5.toInt()); gravity=Gravity.END })
+            card.addView(metaStrip)
+            card.addView(TextView(this).apply { text=w.feeling; textSize=14f; setTextColor(0xFFE1DDF0.toInt()); setPadding(8,5,8,8) })
+            card.addView(TextView(this).apply { text="АХИЦ: ${progress}%"; textSize=12f; typeface=Typeface.DEFAULT_BOLD; setTextColor(0xFFFFD36A.toInt()); gravity=Gravity.END; setPadding(0,4,4,2) })
+            val bar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; this.progress=progress; progressTintList=android.content.res.ColorStateList.valueOf(0xFFFFC857.toInt()); progressBackgroundTintList=android.content.res.ColorStateList.valueOf(0xFF48445E.toInt()) }
+            card.addView(bar,LinearLayout.LayoutParams(-1,12).apply { setMargins(4,0,4,8) })
+            val primaryActions=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
+            primaryActions.addView(Button(this).apply {
+                text="✓  ${if(w.done) "Биелсэн" else "Биелсэн"}"; styleAccentButton(this,0xFF138A59.toInt())
+                setOnClickListener { save(load().map { if(it.id==w.id) it.copy(done=!it.done) else it }); renderList() }
+            },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(2,4,3,4) })
+            primaryActions.addView(Button(this).apply { text="✎  Засах"; styleAccentButton(this,0xFF176DB5.toInt()); setOnClickListener { editWish(w) } },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(3,4,3,4) })
+            primaryActions.addView(Button(this).apply {
+                text="▤  Устгах"; styleAccentButton(this,0xFFB83F51.toInt())
+                setOnClickListener { AlertDialog.Builder(this@MainActivity).setMessage("Энэ хүслийг устгах уу? Холбогдсон сэрүүлгүүд мөн устна.").setNegativeButton("Болих",null).setPositiveButton("Устгах"){_,_->
+                    save(load().filterNot{it.id==w.id})
+                    val alarms = getAlarms()
+                    val removed = alarms.filter { it.wish == w.title }
+                    val manager = getSystemService(ALARM_SERVICE) as AlarmManager
+                    removed.forEach { alarm ->
+                        val alarmIntent = Intent(this@MainActivity, AlarmReceiver::class.java)
+                        val pending = PendingIntent.getBroadcast(this@MainActivity, alarm.id, alarmIntent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+                        if (pending != null) manager.cancel(pending)
+                    }
+                    saveAlarms(alarms.filterNot { it.wish == w.title }); renderList()
+                }.show() }
+            },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(3,4,2,4) })
+            card.addView(primaryActions)
+            val secondaryActions=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
+            secondaryActions.addView(Button(this).apply { text="♧  Сэрүүлэг"; styleAccentButton(this,0xFF8B36A8.toInt()); setOnClickListener { scheduleFor(w.title, null) } },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(2,3,3,2) })
+            secondaryActions.addView(Button(this).apply { text="☷  Үйлдэл • ${progress}%"; styleAccentButton(this,0xFF414568.toInt()); setOnClickListener { showActionPlanDialog(w) } },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(3,3,3,2) })
+            secondaryActions.addView(Button(this).apply { text="G  Google"; styleAccentButton(this,0xFF303A59.toInt()); setOnClickListener { openIdeaSearch("https://www.google.com/search?q=", w.title) } },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(3,3,2,2) })
+            card.addView(secondaryActions)
             val lp=LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,10,0,0); list.addView(card,lp)
         }
         if(items.isEmpty()) list.addView(TextView(this).apply { text="Одоогоор хүсэл алга. Шинэ хүсэл нэмээрэй."; textSize=15f; setTextColor(muted); gravity=Gravity.CENTER; setPadding(20,45,20,20) })
@@ -1008,6 +1026,14 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             Toast.makeText(this, "Хөтөч нээх боломжгүй байна.", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun styleAccentButton(button: Button, fill: Int, text: Int = 0xFFFFFFFF.toInt()) {
+        button.setTextColor(text); button.textSize = 12f; button.typeface = Typeface.DEFAULT_BOLD
+        button.isAllCaps = false; button.setPadding(7, 10, 7, 10)
+        button.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(fill, (fill and 0x00FFFFFF) or 0xCC000000.toInt())
+        ).apply { cornerRadius = 18f; setStroke(2, 0x66FFFFFF) }
     }
 
     private fun styleWishField(field: EditText, accent: Int = 0xFF9B8CFF.toInt()) {
