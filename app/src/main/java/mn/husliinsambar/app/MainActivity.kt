@@ -1010,16 +1010,52 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun styleWishField(field: EditText, accent: Int = 0xFF9B8CFF.toInt()) {
+        field.setTextColor(0xFFF7F3FF.toInt())
+        field.setHintTextColor(0xFFB9B2D0.toInt())
+        field.textSize = 16f
+        field.setPadding(14, 13, 14, 13)
+        field.background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0xFF252342.toInt(), 0xFF191B35.toInt())
+        ).apply { cornerRadius = 15f; setStroke(1, accent) }
+    }
+
+    private fun addWishSection(parent: LinearLayout, icon: String, title: String, color: Int) {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(12, 10, 12, 10)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(color, 0xFF1A1B35.toInt())
+            ).apply { cornerRadius = 13f }
+        }
+        header.addView(TextView(this).apply {
+            text = icon
+            textSize = 19f
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(0, 0, 10, 0)
+        })
+        header.addView(TextView(this).apply {
+            text = title
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFFFFF.toInt())
+        })
+        parent.addView(header, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 14, 0, 8) })
+    }
+
     private fun editWish(old: Wish?) {
         val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(18,4,18,0) }
-        val title=EditText(this).apply { hint="Хүслийн нэр"; setText(old?.title ?: "") }
+        val title=EditText(this).apply { hint="Хүслийн нэрээ бичээрэй…"; setText(old?.title ?: ""); styleWishField(this, 0xFFFFC857.toInt()) }
         val category=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Эрүүл мэнд","Гэр бүл","Санхүү","Ажил, бизнес","Аялал","Суралцах","Хувь хүний хөгжил","Бусад")); setSelection(listOf("Эрүүл мэнд","Гэр бүл","Санхүү","Ажил, бизнес","Аялал","Суралцах","Хувь хүний хөгжил","Бусад").indexOf(old?.category).coerceAtLeast(0)) }
-        val timeline=EditText(this).apply { hint="Хэзээ биелүүлэх вэ?"; setText(old?.timeline ?: "") }
-        val feeling=EditText(this).apply { hint="Биелэхэд ямар мэдрэмж төрөх вэ?"; setText(old?.feeling ?: ""); minLines=2 }
-        val goal=EditText(this).apply { hint="Энэ хүслийн хүрэх зорилго"; setText(old?.goal ?: ""); minLines=2 }
-        val plan=EditText(this).apply { hint="Зорилгод хүрэх төлөвлөгөө"; setText(old?.plan ?: ""); minLines=2 }
-        val nextAction=EditText(this).apply { hint="Одоо хийх дараагийн жижиг алхам"; setText(old?.nextAction ?: "") }
-        val gratitude=EditText(this).apply { hint="Хоосон үлдээвэл хүсэлтэй холбоотой олон талархлын үг ээлжлэн гарна"; setText(old?.gratitude ?: ""); minLines=2 }
+        val timeline=EditText(this).apply { hint="Жишээ: 2027 оны зун"; setText(old?.timeline ?: ""); styleWishField(this, 0xFF49C6B5.toInt()) }
+        val feeling=EditText(this).apply { hint="Биелэхэд ямар мэдрэмж төрөх вэ?"; setText(old?.feeling ?: ""); minLines=2; styleWishField(this, 0xFFB28CFF.toInt()) }
+        val goal=EditText(this).apply { hint="Энэ хүслийн хүрэх зорилго"; setText(old?.goal ?: ""); minLines=2; styleWishField(this, 0xFFFFC857.toInt()) }
+        val plan=EditText(this).apply { hint="Зорилгод хүрэх төлөвлөгөө"; setText(old?.plan ?: ""); minLines=2; styleWishField(this, 0xFF49C6B5.toInt()) }
+        val nextAction=EditText(this).apply { hint="Одоо хийх дараагийн жижиг алхам"; setText(old?.nextAction ?: ""); styleWishField(this, 0xFFFF8C9E.toInt()) }
+        val gratitude=EditText(this).apply { hint="Өөртөө хэлэх талархлын үг…"; setText(old?.gratitude ?: ""); minLines=3; styleWishField(this, 0xFFFFB86B.toInt()) }
         editingImageUris = (old?.imageUris ?: emptyList()).toMutableList()
         imageStatusView = TextView(this).apply {
             text = "📷  ХҮСЛИЙН ЗУРАГ: ${editingImageUris.size}/5"
@@ -1041,9 +1077,20 @@ class MainActivity : Activity() {
                 startActivityForResult(intent, imagePickerRequest)
             }
         }
-        box.addView(title); box.addView(TextView(this).apply{text="Ангилал";setTextColor(green)}); box.addView(category); box.addView(timeline); box.addView(feeling)
-        box.addView(TextView(this).apply { text = "ЗОРИЛГО • ТӨЛӨВЛӨГӨӨ • ҮЙЛДЭЛ"; setTextColor(gold); setPadding(0,12,0,4) })
-        box.addView(goal); box.addView(plan); box.addView(nextAction); box.addView(TextView(this).apply { text = "СЭРҮҮЛГИЙН ТАЛАРХЛЫН ҮГ"; setTextColor(gold); setPadding(0,10,0,3) }); box.addView(gratitude)
+        box.addView(TextView(this).apply {
+            text = "✦  МӨРӨӨДЛӨӨ ӨНГӨЛӨЕ"
+            textSize = 21f; typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(0xFFFFD36A.toInt()); setPadding(4, 8, 4, 12)
+        })
+        addWishSection(box, "✧", "ХҮСЭЛ БА МЭДРЭМЖ", 0xFF7357C8.toInt())
+        box.addView(title)
+        box.addView(TextView(this).apply { text="Ангиллаа сонго"; textSize=12f; setTextColor(0xFFB8B5D0.toInt()); setPadding(4,8,4,2) })
+        box.addView(category)
+        box.addView(timeline); box.addView(feeling)
+        addWishSection(box, "◎", "ЗОРИЛГО • ТӨЛӨВЛӨГӨӨ • АЛХАМ", 0xFF167F78.toInt())
+        box.addView(goal); box.addView(plan); box.addView(nextAction)
+        addWishSection(box, "♡", "ТАЛАРХЛЫН ҮГ", 0xFFB46A42.toInt())
+        box.addView(gratitude)
         box.addView(TextView(this).apply {
             text = "ЗУРАГ НЭМЭХ • НЭГ ХҮСЭЛД 1–5 ЗУРАГ"
             textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,14,0,4)
@@ -1071,7 +1118,8 @@ class MainActivity : Activity() {
             isFillViewport = true
             addView(box)
         }
-        AlertDialog.Builder(this).setTitle(if(old==null) "Шинэ хүсэл" else "Хүслээ засах").setView(scroll).setNegativeButton("Болих",null).setPositiveButton("Хадгалах"){_,_->
+        val editorDialog = AlertDialog.Builder(this).setTitle(if(old==null) "✦  ШИНЭ ХҮСЭЛ" else "✦  ХҮСЛЭЭ УРЛАХ")
+            .setView(scroll).setNegativeButton("Болих",null).setPositiveButton("Хадгалах"){_,_->
             val name=title.text.toString().trim()
             if(name.isNotEmpty()) {
                 val all=load()
@@ -1079,7 +1127,20 @@ class MainActivity : Activity() {
                 if(old==null) all.add(item) else { val idx=all.indexOfFirst{it.id==old.id}; if(idx>=0) all[idx]=item }
                 save(all); renderList()
             }
-        }.show()
+        }.create()
+        editorDialog.setOnShowListener {
+            editorDialog.window?.setBackgroundDrawable(GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF211D3B.toInt(), 0xFF10172B.toInt())
+            ).apply { cornerRadius = 24f; setStroke(2, 0xFFFFD36A.toInt()) })
+            editorDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { styleGoldButton(it) }
+            editorDialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { styleDarkButton(it) }
+        }
+        editorDialog.show()
+        editorDialog.window?.setBackgroundDrawable(GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFF211D3B.toInt(), 0xFF10172B.toInt())
+        ).apply { cornerRadius = 24f; setStroke(2, 0xFFFFD36A.toInt()) })
     }
 
     private fun renderEditingImagePreviews() {
