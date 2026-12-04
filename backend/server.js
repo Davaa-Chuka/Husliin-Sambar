@@ -15,11 +15,12 @@ app.disable("x-powered-by");
 app.use(helmet());
 app.use(cors({ origin: process.env.ALLOWED_ORIGIN || false }));
 app.use(express.json({ limit: "1mb" }));
-app.set("trust proxy", 1);\napp.use(rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: "draft-7", legacyHeaders: false }));
+app.set("trust proxy", 1);
+app.use(rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: "draft-7", legacyHeaders: false }));
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { files: 8, fileSize: 12 * 1024 * 1024, fields: 8, fieldSize: 32 * 1024 }
+  limits: { files: 16, fileSize: 8 * 1024 * 1024, fields: 8, fieldSize: 32 * 1024 }
 });
 
 function requireConfig(req, res, next) {
@@ -49,11 +50,13 @@ app.post("/v1/images/generate", requireConfig, async (req, res) => {
   }
 });
 
-app.post("/v1/images/edit", requireConfig, upload.array("images", 8), async (req, res) => {
+app.post("/v1/images/edit", requireConfig, upload.array("images", 16), async (req, res) => {
   try {
     const prompt = String(req.body?.prompt || "").trim();
     if (!prompt || prompt.length > 6000) return res.status(400).json({ error: "Prompt is required (max 6000 characters)." });
     if (!req.files?.length) return res.status(400).json({ error: "At least one reference image is required." });
+    const totalBytes = req.files.reduce((sum, file) => sum + file.size, 0);
+    if (totalBytes > 60 * 1024 * 1024) return res.status(413).json({ error: "Combined reference images must be 60 MB or smaller." });
     const form = new FormData();
     form.append("model", editModel);
     form.append("prompt", prompt);
