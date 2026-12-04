@@ -1204,13 +1204,16 @@ class MainActivity : Activity() {
         if (requestCode != imagePickerRequest) return
         val chosen = mutableListOf<android.net.Uri>()
         data.clipData?.let { clip -> for (i in 0 until clip.itemCount) chosen.add(clip.getItemAt(i).uri) } ?: data.data?.let { chosen.add(it) }
-        editingImageUris.clear()
-        chosen.distinct().take(5).forEach { uri ->
+        val existing = editingImageUris.toSet()
+        val newUris = chosen.distinct().filterNot { it.toString() in existing }
+        newUris.take((5 - editingImageUris.size).coerceAtLeast(0)).forEach { uri ->
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             editingImageUris.add(uri.toString())
         }
-        imageStatusView?.text = "Зураг: " + editingImageUris.size + "/5"
-        if (chosen.size > 5) Toast.makeText(this, "Эхний 5 зургийг сонголоо.", Toast.LENGTH_SHORT).show()
+        imageStatusView?.text = "📷  ХҮСЛИЙН ЗУРАГ: " + editingImageUris.size + "/5"
+        if (newUris.size > (5 - (editingImageUris.size - newUris.size).coerceAtLeast(0))) {
+            Toast.makeText(this, "Нэг хүсэлд хамгийн ихдээ 5 зураг нэмнэ.", Toast.LENGTH_SHORT).show()
+        }
     }
     private val backupExportRequest = 5101
     private val backupImportRequest = 5102
