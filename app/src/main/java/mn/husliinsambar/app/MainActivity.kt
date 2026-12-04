@@ -12,6 +12,9 @@ import org.json.JSONObject
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Base64
 
 class MainActivity : Activity() {
     data class Wish(val id: Long, val title: String, val category: String, val timeline: String, val feeling: String, val done: Boolean, val imageUris: List<String> = emptyList(), val goal: String = "", val plan: String = "", val nextAction: String = "", val gratitude: String = "", val actionSteps: List<String> = emptyList(), val completedSteps: List<Int> = emptyList())
@@ -311,10 +314,128 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        search.visibility = if (tab == 2 || tab == 3 || tab == 4) android.view.View.GONE else android.view.View.VISIBLE
+        search.visibility = if (tab == 2 || tab == 3 || tab == 4 || tab == 5) android.view.View.GONE else android.view.View.VISIBLE
         renderList()
     }
 
+
+
+    private fun renderAiImageStudio() {
+        list.addView(TextView(this).apply { text = "✧  AI ЗУРАГ БҮТЭЭХ"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(8, 20, 8, 12) })
+        list.addView(TextView(this).apply { text = "Хүссэн зургаа үгээр тайлбарлаад үүсгэнэ. Бэлэн зураг сонгосон хүслийн самбарт хадгалагдана."; textSize = 14f; setTextColor(muted); setPadding(8, 4, 8, 12) })
+        val endpoint = EditText(this).apply {
+            hint = "HTTPS серверийн хаяг"
+            setSingleLine(true); setTextColor(green); setHintTextColor(muted); setPadding(12, 10, 12, 10); background = panelBackground(12f)
+            setText(prefs.getString("image_api_endpoint", "") ?: "")
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        list.addView(TextView(this).apply { text = "Серверийн хаяг"; setTextColor(green); setPadding(8, 8, 8, 4) })
+        list.addView(endpoint)
+        val token = EditText(this).apply {
+            hint = "Серверийн түр access token"
+            setSingleLine(true); setTextColor(green); setHintTextColor(muted); setPadding(12, 10, 12, 10); background = panelBackground(12f)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        list.addView(TextView(this).apply { text = "Access token (хадгалахгүй)"; setTextColor(green); setPadding(8, 8, 8, 4) })
+        list.addView(token)
+        val wishItems = load()
+        val wishPicker = Spinner(this)
+        wishPicker.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, wishItems.map { it.title })
+        list.addView(TextView(this).apply { text = "Зургаа аль хүсэлд хадгалах вэ?"; setTextColor(green); setPadding(8, 12, 8, 4) })
+        list.addView(wishPicker)
+        val prompt = EditText(this).apply {
+            hint = "Жишээ: Гэр бүлээрээ далайн эрэг дээр нар жаргах үеэр аз жаргалтай зогсож буй бодит мэт зураг..."
+            minLines = 4; gravity = Gravity.TOP; setTextColor(green); setHintTextColor(muted); setPadding(12, 12, 12, 12); background = panelBackground(12f)
+        }
+        list.addView(TextView(this).apply { text = "Зургийн тайлбар"; setTextColor(green); setPadding(8, 12, 8, 4) })
+        list.addView(prompt, LinearLayout.LayoutParams(-1, -2))
+        val status = TextView(this).apply { text = "Сервер байршуулсны дараа HTTPS хаяг болон access token оруулна уу."; textSize = 13f; setTextColor(muted); setPadding(8, 10, 8, 10) }
+        list.addView(status)
+        val generate = Button(this).apply {
+            text = "✧  AI зураг үүсгэх"; styleGoldButton(this)
+            setOnClickListener {
+                val server = endpoint.text.toString().trim().trimEnd('/')
+                val secret = token.text.toString().trim()
+                val description = prompt.text.toString().trim()
+                val wish = wishItems.getOrNull(wishPicker.selectedItemPosition)
+                if (!server.startsWith("https://")) { status.text = "HTTPS серверийн бүтэн хаяг оруулна уу. Сервер одоогоор байршаагүй байна."; return@setOnClickListener }
+                if (secret.isBlank() || description.isBlank() || wish == null) { status.text = "Access token, зургийн тайлбар болон хадгалах хүслээ сонгоно уу."; return@setOnClickListener }
+                prefs.edit().putString("image_api_endpoint", server).apply()
+                isEnabled = false
+                status.text = "AI зураг үүсгэж байна… Түр хүлээнэ үү."
+                generateWishImage(server, secret, description, wish.id, status, this)
+            }
+        }
+        list.addView(generate, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 12, 0, 10) })
+        list.addView(TextView(this).apply {
+            text = "НУУЦЛАЛ, ТӨЛБӨР
+• OpenAI API тусдаа төлбөртэй; ChatGPT Go багцад багтдаггүй.
+• Access token аппд хадгалагдахгүй, зөвхөн энэ хүсэлтэд ашиглагдана.
+• Нүүрний зураг ашиглахдаа тухайн хүний зөвшөөрлийг авна.
+• Энэ эхний хувилбар текстээс зураг үүсгэнэ. Сонгосон хүний нүүрийг тусгайлан солих workflow дараагийн шатанд хийгдэнэ."
+            textSize = 12f; setTextColor(muted); setPadding(10, 12, 10, 18); background = panelBackground(14f)
+        })
+    }
+
+    private fun generateWishImage(server: String, accessToken: String, prompt: String, wishId: Long, status: TextView, button: Button) {
+        Thread {
+            var message = "Зураг үүсгэж чадсангүй."
+            var saved = false
+            try {
+                val connection = URL(server + "/v1/images/generate").openConnection() as HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 20000
+                connection.readTimeout = 240000
+                connection.doOutput = true
+                connection.setRequestProperty("Authorization", "Bearer " + accessToken)
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.setRequestProperty("Accept", "application/json")
+                try {
+                    val body = JSONObject().put("prompt", prompt).toString().toByteArray(Charsets.UTF_8)
+                    connection.outputStream.use { it.write(body) }
+                    val code = connection.responseCode
+                    val responseText = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    val response = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
+                    if (code !in 200..299) throw IllegalStateException(response.optString("error").ifBlank { "Серверийн алдаа (" + code + ")." })
+                    val encoded = response.optString("image_base64")
+                    if (encoded.isBlank()) throw IllegalStateException("Сервер зураг буцаасангүй.")
+                    val bytes = Base64.getDecoder().decode(encoded)
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "HusliinSambar_AI_" + System.currentTimeMillis() + ".png")
+                        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/HusliinSambar")
+                            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                        }
+                    }
+                    val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("Зургийг утсанд хадгалж чадсангүй.")
+                    try {
+                        contentResolver.openOutputStream(uri).use { output ->
+                            requireNotNull(output) { "Зураг бичих боломжгүй." }
+                            output.write(bytes)
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            val done = android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.IS_PENDING, 0) }
+                            contentResolver.update(uri, done, null, null)
+                        }
+                    } catch (error: Exception) {
+                        contentResolver.delete(uri, null, null)
+                        throw error
+                    }
+                    save(load().map { item -> if (item.id == wishId) item.copy(imageUris = (item.imageUris + uri.toString()).distinct().takeLast(5)) else item })
+                    saved = true
+                    message = "✓ AI зураг үүслээ. Хүслийн самбар болон Gallery → Pictures/HusliinSambar хавтсанд хадгаллаа."
+                } finally { connection.disconnect() }
+            } catch (error: Exception) {
+                message = "Алдаа: " + (error.message ?: "Сервертэй холбогдож чадсангүй.")
+            }
+            runOnUiThread {
+                status.text = message
+                button.isEnabled = true
+                if (saved) renderList()
+            }
+        }.start()
+    }
 
     private fun renderProfile() {
         val saved = try { JSONArray(prefs.getString("face_profile_photos", "[]")) } catch (_: Exception) { JSONArray() }
@@ -471,21 +592,7 @@ class MainActivity : Activity() {
     private fun renderList() {
         list.removeAllViews()
         if (tab == 4) { renderProfile(); return }
-        if (tab == 5) {
-            list.addView(TextView(this).apply {
-                text = "✧  AI ЗӨВЛӨХ"
-                textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(8, 22, 8, 12)
-            })
-            list.addView(TextView(this).apply {
-                text = "Энэ хэсгийн AI үйлчилгээ одоогоор холбогдоогүй байна. Бодит AI зөвлөмж өгөх холболт, нууцлалын хамгаалалт болон хүсэл тус бүрийн мэдээлэлд суурилсан зөвлөмжийн системийг дараагийн шатанд хэрэгжүүлнэ. Одоохондоо аппын үйлдлийн алхмууд болон 16 хичээлийг ашиглаарай."
-                textSize = 15f; setTextColor(muted); setPadding(10, 6, 10, 18)
-            })
-            list.addView(TextView(this).apply {
-                text = "✓  Одоогоор ашиглах боломжтой\n• Хүсэл тус бүрийн 5 алхамт төлөвлөгөө\n• Ахицын хувь ба алхам тэмдэглэх\n• 16 сургалтын хичээл\n• Сэрүүлэг ба талархлын сануулга"
-                textSize = 14f; setTextColor(green); setPadding(12, 12, 12, 16); background = panelBackground(16f)
-            })
-            return
-        }
+        if (tab == 5) { renderAiImageStudio(); return }
         val featuredWishId = if (tab == 0 && search.text.toString().isBlank()) load().firstOrNull()?.id else null
         if (tab == 0 && featuredWishId != null) renderMobileHome()
         if (tab == 3) {
