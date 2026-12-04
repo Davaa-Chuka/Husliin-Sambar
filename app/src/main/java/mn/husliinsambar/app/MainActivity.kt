@@ -957,15 +957,40 @@ class MainActivity : Activity() {
         val nextAction=EditText(this).apply { hint="Одоо хийх дараагийн жижиг алхам"; setText(old?.nextAction ?: "") }
         val gratitude=EditText(this).apply { hint="Хоосон үлдээвэл хүсэлтэй холбоотой олон талархлын үг ээлжлэн гарна"; setText(old?.gratitude ?: ""); minLines=2 }
         editingImageUris = (old?.imageUris ?: emptyList()).toMutableList()
-        imageStatusView = TextView(this).apply { text = "Зураг: ${editingImageUris.size}/5"; setTextColor(green); setPadding(0,8,0,4) }
-        val pickImages = Button(this).apply { text = "Зураг сонгох (5 хүртэл)"; setOnClickListener {
-            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"; putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true) }
-            startActivityForResult(intent, imagePickerRequest)
-        } }
+        imageStatusView = TextView(this).apply {
+            text = "📷  ХҮСЛИЙН ЗУРАГ: ${editingImageUris.size}/5"
+            textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,12,0,6)
+        }
+        val pickImages = Button(this).apply {
+            text = if (editingImageUris.isEmpty()) "＋  Энэ хүсэлд зураг нэмэх (1–5)" else "＋  Зураг нэмэх / солих (5 хүртэл)"
+            styleGoldButton(this)
+            setOnClickListener {
+                if (editingImageUris.size >= 5) {
+                    Toast.makeText(this@MainActivity, "Нэг хүсэлд хамгийн ихдээ 5 зураг нэмнэ.", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png", "image/webp"))
+                }
+                startActivityForResult(intent, imagePickerRequest)
+            }
+        }
         box.addView(title); box.addView(TextView(this).apply{text="Ангилал";setTextColor(green)}); box.addView(category); box.addView(timeline); box.addView(feeling)
         box.addView(TextView(this).apply { text = "ЗОРИЛГО • ТӨЛӨВЛӨГӨӨ • ҮЙЛДЭЛ"; setTextColor(gold); setPadding(0,12,0,4) })
-        box.addView(goal); box.addView(plan); box.addView(nextAction); box.addView(TextView(this).apply { text = "СЭРҮҮЛГИЙН ТАЛАРХЛЫН ҮГ"; setTextColor(gold); setPadding(0,10,0,3) }); box.addView(gratitude); box.addView(pickImages); box.addView(imageStatusView)
-        AlertDialog.Builder(this).setTitle(if(old==null) "Шинэ хүсэл" else "Хүслээ засах").setView(box).setNegativeButton("Болих",null).setPositiveButton("Хадгалах"){_,_->
+        box.addView(goal); box.addView(plan); box.addView(nextAction); box.addView(TextView(this).apply { text = "СЭРҮҮЛГИЙН ТАЛАРХЛЫН ҮГ"; setTextColor(gold); setPadding(0,10,0,3) }); box.addView(gratitude)
+        box.addView(TextView(this).apply {
+            text = "ЗУРАГ НЭМЭХ • НЭГ ХҮСЭЛД 1–5 ЗУРАГ"
+            textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,14,0,4)
+        })
+        box.addView(pickImages)
+        box.addView(imageStatusView)
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            addView(box)
+        }
+        AlertDialog.Builder(this).setTitle(if(old==null) "Шинэ хүсэл" else "Хүслээ засах").setView(scroll).setNegativeButton("Болих",null).setPositiveButton("Хадгалах"){_,_->
             val name=title.text.toString().trim()
             if(name.isNotEmpty()) {
                 val all=load()
