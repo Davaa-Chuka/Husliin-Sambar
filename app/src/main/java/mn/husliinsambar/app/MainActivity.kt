@@ -680,6 +680,21 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun decodeFaceProfileThumbnail(uri: android.net.Uri, targetSize: Int = 228): android.graphics.Bitmap? {
+        return try {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= targetSize && bounds.outHeight / (sample * 2) >= targetSize) sample *= 2
+            val options = android.graphics.BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            }
+            contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+        } catch (_: Exception) { null }
+    }
+
     private fun addGalleryFaceProfileButton(person: Int, preferenceKey: String) {
         val savedUris = getGalleryFaceProfileUris(preferenceKey)
         list.addView(TextView(this).apply {
@@ -690,9 +705,7 @@ class MainActivity : Activity() {
             val previews = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             savedUris.forEachIndexed { index, value ->
                 try {
-                    val bitmap = contentResolver.openInputStream(android.net.Uri.parse(value))?.use {
-                        android.graphics.BitmapFactory.decodeStream(it)
-                    }
+                    val bitmap = decodeFaceProfileThumbnail(android.net.Uri.parse(value))
                     if (bitmap != null) {
                         previews.addView(ImageView(this).apply {
                             setImageBitmap(bitmap)
