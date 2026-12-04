@@ -354,62 +354,72 @@ class MainActivity : Activity() {
         })
     }
 
+    private fun getGalleryFaceProfileUris(preferenceKey: String): List<String> {
+        val raw = prefs.getString(preferenceKey, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }.distinct().take(5)
+        } catch (_: Exception) {
+            listOf(raw).filter { it.isNotBlank() }
+        }
+    }
+
     private fun addGalleryFaceProfileButton(person: Int, preferenceKey: String) {
-        val savedUri = prefs.getString(preferenceKey, null)
+        val savedUris = getGalleryFaceProfileUris(preferenceKey)
         list.addView(TextView(this).apply {
-            text = if (savedUri.isNullOrBlank()) "Одоогоор зураг нэмээгүй." else "✓ Нүүрний зураг бүртгэгдсэн."
-            textSize = 14f; setTextColor(if (savedUri.isNullOrBlank()) muted else green); setPadding(8,4,8,6)
+            text = if (savedUris.isEmpty()) "Одоогоор зураг нэмээгүй." else "✓ Нүүрний лавлах зураг: ${savedUris.size}/5"
+            textSize = 14f; setTextColor(if (savedUris.isEmpty()) muted else green); setPadding(8,4,8,6)
         })
-        if (!savedUri.isNullOrBlank()) {
-            try {
-                val bitmap = contentResolver.openInputStream(android.net.Uri.parse(savedUri))?.use {
-                    android.graphics.BitmapFactory.decodeStream(it)
-                }
-                if (bitmap != null) {
-                    list.addView(ImageView(this).apply {
-                        setImageBitmap(bitmap)
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        contentDescription = "$person-р хүний нүүрний лавлах зураг"
-                        background = panelBackground(12f)
-                        setPadding(4, 4, 4, 4)
-                    }, LinearLayout.LayoutParams(112, 112).apply {
-                        setMargins(8, 2, 8, 10)
-                    })
-                } else {
-                    list.addView(TextView(this).apply {
-                        text = "Зургийг уншиж чадсангүй. Дахин сонгоно уу."
-                        setTextColor(0xFFFFB4A9.toInt()); setPadding(8, 2, 8, 8)
-                    })
-                }
-            } catch (_: Exception) {
-                list.addView(TextView(this).apply {
-                    text = "Зурагт хандах эрх хүчингүй болсон байна. Зургаа дахин сонгоно уу."
-                    setTextColor(0xFFFFB4A9.toInt()); setPadding(8, 2, 8, 8)
-                })
+        if (savedUris.isNotEmpty()) {
+            val previews = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            savedUris.forEachIndexed { index, value ->
+                try {
+                    val bitmap = contentResolver.openInputStream(android.net.Uri.parse(value))?.use {
+                        android.graphics.BitmapFactory.decodeStream(it)
+                    }
+                    if (bitmap != null) {
+                        previews.addView(ImageView(this).apply {
+                            setImageBitmap(bitmap)
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            contentDescription = "$person-р хүний нүүрний лавлах зураг ${index + 1}"
+                            background = panelBackground(12f)
+                            setPadding(3, 3, 3, 3)
+                        }, LinearLayout.LayoutParams(76, 76).apply { setMargins(4, 2, 4, 8) })
+                    }
+                } catch (_: Exception) { }
             }
+            list.addView(previews)
         }
         list.addView(Button(this).apply {
-            text = if (savedUri.isNullOrBlank()) "Галерейгаас $person-р хүний зургийг сонгох" else "$person-р хүний зургийг солих"
+            text = if (savedUris.isEmpty()) "Галерейгаас $person-р хүний зураг сонгох" else "$person-р хүний өнцгийн зураг нэмэх/солих"
+            isEnabled = savedUris.size < 5
             setOnClickListener {
                 val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "image/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 }
                 startActivityForResult(picker, if (person == 2) faceProfilePerson2Request else faceProfilePerson3Request)
             }
         })
-        if (!savedUri.isNullOrBlank()) {
+        if (savedUris.isNotEmpty()) {
             list.addView(Button(this).apply {
-                text = "$person-р хүний зургийг устгах"
+                text = "$person-р хүний бүх зургийг устгах"
                 styleDarkButton(this)
                 setOnClickListener {
-                    prefs.edit().remove(preferenceKey).apply()
-                    renderProfile()
+                    AlertDialog.Builder(this@MainActivity).setTitle("Нүүрний лавлах устгах")
+                        .setMessage("Энэ хүний хадгалсан бүх лавлах зургийг устгах уу?")
+                        .setNegativeButton("Болих", null).setPositiveButton("Устгах") { _, _ ->
+                            savedUris.forEach { value ->
+                                try { contentResolver.releasePersistableUriPermission(android.net.Uri.parse(value), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                            }
+                            prefs.edit().remove(preferenceKey).apply()
+                            renderProfile()
+                        }.show()
                 }
             })
         }
     }
-
 
     private fun renderMobileHome() {
         val wishes = load()
@@ -653,12 +663,21 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
         if (requestCode == faceProfilePerson2Request || requestCode == faceProfilePerson3Request) {
-            val uri = data.data ?: return
+            val key = if (requestCode == faceProfilePerson2Request) "face_profile_person2_uri" else "face_profile_person3_uri"
+            val chosen = mutableListOf<android.net.Uri>()
+            data.clipData?.let { clip ->
+                for (i in 0 until clip.itemCount) chosen.add(clip.getItemAt(i).uri)
+            } ?: data.data?.let { chosen.add(it) }
+            if (chosen.isEmpty()) return
             try {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                val key = if (requestCode == faceProfilePerson2Request) "face_profile_person2_uri" else "face_profile_person3_uri"
-                prefs.edit().putString(key, uri.toString()).apply()
-                Toast.makeText(this, "Нүүрний лавлах зураг хадгалагдлаа.", Toast.LENGTH_SHORT).show()
+                val previous = getGalleryFaceProfileUris(key)
+                val combined = (previous + chosen.map { it.toString() }).distinct().take(5)
+                combined.forEach { value ->
+                    try { contentResolver.takePersistableUriPermission(android.net.Uri.parse(value), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                }
+                prefs.edit().putString(key, JSONArray(combined).toString()).apply()
+                val skipped = (previous.size + chosen.distinct().size - combined.size).coerceAtLeast(0)
+                Toast.makeText(this, "Нүүрний лавлах зураг ${combined.size}/5 хадгалагдлаа." + if (skipped > 0) " Дээд хэмжээ 5 зураг." else "", Toast.LENGTH_SHORT).show()
                 renderProfile()
             } catch (e: Exception) {
                 Toast.makeText(this, "Зургийн зөвшөөрөл хадгалж чадсангүй: ${e.message}", Toast.LENGTH_LONG).show()
