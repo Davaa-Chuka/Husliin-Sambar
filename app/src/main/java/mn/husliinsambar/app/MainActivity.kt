@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private val imagePickerRequest = 4102
     private val faceProfilePerson2Request = 5202
     private val faceProfilePerson3Request = 5203
+    private val faceEditBaseImageRequest = 6101
     private val readLessons get() = prefs.getStringSet("read_lessons", emptySet()) ?: emptySet()
     private val lessons = listOf(
         "Тодорхой хүсэл бичих" to "Хүсэл гэдэг ерөнхий мөрөөдөл биш, өөрт тань утга учиртай тодорхой зорилго юм. Юуг хүсэж байгаагаа нэг өгүүлбэрээр, эерэг бөгөөд ойлгомжтой бич. Өөрийн хянаж чадах зүйлд төвлөр.",
@@ -349,6 +350,59 @@ class MainActivity : Activity() {
         }
         list.addView(TextView(this).apply { text = "Зургийн тайлбар"; setTextColor(green); setPadding(8, 12, 8, 4) })
         list.addView(prompt, LinearLayout.LayoutParams(-1, -2))
+        val baseImageStatus = TextView(this).apply {
+            text = prefs.getString("face_edit_base_uri", null)?.let { "Сонгосон эх зураг: бэлэн" } ?: "Эх зураг сонгоогүй байна."
+            textSize = 13f; setTextColor(muted); setPadding(8, 8, 8, 4)
+        }
+        list.addView(TextView(this).apply { text = "НҮҮР СОЛИХ • ЭХ ЗУРАГ"; setTextColor(gold); setPadding(8, 16, 8, 4) })
+        list.addView(Button(this).apply {
+            text = "Галерейгаас засах зургаа сонгох"
+            setOnClickListener {
+                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+                }
+                startActivityForResult(picker, faceEditBaseImageRequest)
+            }
+        })
+        list.addView(baseImageStatus)
+        list.addView(TextView(this).apply {
+            text = "Зурагт байгаа аль хүний нүүрийг солихоо сонгоно. Сонгоогүй хүний нүүрийг өөрчлөхгүй байх зааврыг AI-д өгнө."
+            textSize = 13f; setTextColor(muted); setPadding(8, 6, 8, 8)
+        })
+        val person1 = CheckBox(this).apply { text = "1-р хүн — миний камераар бүртгэсэн нүүр"; setTextColor(green); isChecked = true }
+        val person2 = CheckBox(this).apply { text = "2-р хүн — галерейн нүүрний лавлах"; setTextColor(green) }
+        val person3 = CheckBox(this).apply { text = "3-р хүн — галерейн нүүрний лавлах"; setTextColor(green) }
+        list.addView(person1); list.addView(person2); list.addView(person3)
+        val editButton = Button(this).apply {
+            text = "✧  Сонгосон нүүрийг зурагт тааруулах"
+            styleGoldButton(this)
+            setOnClickListener {
+                val server = endpoint.text.toString().trim().trimEnd('/')
+                val secret = token.text.toString().trim()
+                val description = prompt.text.toString().trim()
+                val wish = wishItems.getOrNull(wishPicker.selectedItemPosition)
+                val base = prefs.getString("face_edit_base_uri", null)
+                val selected = listOf(1 to person1.isChecked, 2 to person2.isChecked, 3 to person3.isChecked).filter { it.second }.map { it.first }
+                if (!server.startsWith("https://") || secret.isBlank() || description.isBlank() || wish == null) {
+                    status.text = "HTTPS сервер, access token, тайлбар болон хадгалах хүслээ шалгана уу."; return@setOnClickListener
+                }
+                if (base.isNullOrBlank()) { status.text = "Эхлээд засах зургаа сонгоно уу."; return@setOnClickListener }
+                if (selected.isEmpty()) { status.text = "Нүүр солих хүнийг дор хаяж нэгийг сонгоно уу."; return@setOnClickListener }
+                val missing = selected.filter { id ->
+                    when(id) {
+                        1 -> try { JSONArray(prefs.getString("face_profile_photos", "[]")).length() == 0 } catch (_: Exception) { true }
+                        2 -> getGalleryFaceProfileUris("face_profile_person2_uri").isEmpty()
+                        else -> getGalleryFaceProfileUris("face_profile_person3_uri").isEmpty()
+                    }
+                }
+                if (missing.isNotEmpty()) { status.text = "Сонгосон хүний нүүрний лавлах дутуу байна: " + missing.joinToString(", ") + "-р хүн."; return@setOnClickListener }
+                prefs.edit().putString("image_api_endpoint", server).apply()
+                isEnabled = false
+                status.text = "Эх зураг болон сонгосон нүүрний лавлахыг серверт илгээж байна…"
+                generateFaceEditedImage(server, secret, description, wish.id, android.net.Uri.parse(base), selected, status, this)
+            }
+        }
+        list.addView(editButton, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 10) })
         val status = TextView(this).apply { text = "Сервер байршуулсны дараа HTTPS хаяг болон access token оруулна уу."; textSize = 13f; setTextColor(muted); setPadding(8, 10, 8, 10) }
         list.addView(status)
         val generate = Button(this).apply {
@@ -372,7 +426,7 @@ class MainActivity : Activity() {
 • OpenAI API тусдаа төлбөртэй; ChatGPT Go багцад багтдаггүй.
 • Access token аппд хадгалагдахгүй, зөвхөн энэ хүсэлтэд ашиглагдана.
 • Нүүрний зураг ашиглахдаа тухайн хүний зөвшөөрлийг авна.
-• Энэ эхний хувилбар текстээс зураг үүсгэнэ. Сонгосон хүний нүүрийг тусгайлан солих workflow дараагийн шатанд хийгдэнэ."""
+• Нүүр солих нь AI засвар тул яг ижил төрхийг 100% батлахгүй. Илгээхдээ зөвшөөрөлтэй зураг ашиглана."""
             textSize = 12f; setTextColor(muted); setPadding(10, 12, 10, 18); background = panelBackground(14f)
         })
     }
@@ -434,6 +488,95 @@ class MainActivity : Activity() {
                 button.isEnabled = true
                 if (saved) renderList()
             }
+        }.start()
+    }
+
+    private fun generateFaceEditedImage(server: String, accessToken: String, description: String, wishId: Long, baseUri: android.net.Uri, selectedPeople: List<Int>, status: TextView, button: Button) {
+        Thread {
+            var message = "Зураг засаж чадсангүй."
+            var saved = false
+            try {
+                val boundary = "----HusliinSambar" + System.currentTimeMillis()
+                val connection = URL(server + "/v1/images/edit").openConnection() as HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 30000
+                connection.readTimeout = 300000
+                connection.doOutput = true
+                connection.setRequestProperty("Authorization", "Bearer " + accessToken)
+                connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                connection.setRequestProperty("Accept", "application/json")
+                try {
+                    val refs = mutableListOf<Triple<String, String, ByteArray>>()
+                    val baseBytes = contentResolver.openInputStream(baseUri)?.use { it.readBytes() } ?: throw IllegalStateException("Эх зургийг уншиж чадсангүй.")
+                    val baseMime = contentResolver.getType(baseUri)?.takeIf { it in listOf("image/png", "image/jpeg", "image/webp") } ?: "image/jpeg"
+                    refs.add(Triple("base-image.jpg", baseMime, baseBytes))
+                    val profile1 = try { JSONArray(prefs.getString("face_profile_photos", "[]")) } catch (_: Exception) { JSONArray() }
+                    for (person in selectedPeople) {
+                        when(person) {
+                            1 -> for (i in 0 until profile1.length()) {
+                                val path = profile1.optString(i)
+                                if (path.isNotBlank()) {
+                                    val bytes = java.io.File(path).takeIf { it.exists() }?.readBytes() ?: continue
+                                    refs.add(Triple("person1-angle-${i+1}.jpg", "image/jpeg", bytes))
+                                }
+                            }
+                            2, 3 -> {
+                                val key = if (person == 2) "face_profile_person2_uri" else "face_profile_person3_uri"
+                                getGalleryFaceProfileUris(key).forEachIndexed { index, value ->
+                                    val uri = android.net.Uri.parse(value)
+                                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@forEachIndexed
+                                    val mime = contentResolver.getType(uri)?.takeIf { it in listOf("image/png", "image/jpeg", "image/webp") } ?: "image/jpeg"
+                                    refs.add(Triple("person${person}-angle-${index+1}.jpg", mime, bytes))
+                                }
+                            }
+                        }
+                    }
+                    if (refs.size <= 1) throw IllegalStateException("Сонгосон нүүрний лавлах зургийг уншиж чадсангүй.")
+                    if (refs.any { it.third.size > 8 * 1024 * 1024 } || refs.sumOf { it.third.size.toLong() } > 60L * 1024 * 1024) {
+                        throw IllegalStateException("Зургийн хэмжээ хэтэрсэн байна. Нэг зураг 8 MB, нийт 60 MB-аас бага байх ёстой.")
+                    }
+                    val mapping = selectedPeople.joinToString("; ") { id -> "Зураг дахь ${id}-р хүний нүүрэнд зөвхөн ${id}-р хүний лавлах зургийг ашигла." }
+                    val finalPrompt = "Эхний файл бол засах үндсэн зураг. Дараагийн файлууд нэрэндээ заасан хүний нүүрний лавлах өнцгүүд. Зөвхөн сонгосон хүний нүүрний төрхийг лавлахтай аль болох төстэй, байгалийн байдлаар зас. Бусад хүмүүсийн нүүр, бие, хувцас, байрлал, орчин, гэрэлтүүлгийг өөрчлөхгүй. Нүүр давхардуулахгүй. Хүний тоог өөрчлөхгүй. Хүссэн дүр зураг: $description. Хүний зурагт тааруулах: $mapping"
+                    val out = connection.outputStream
+                    fun writeText(value: String) { out.write(value.toByteArray(Charsets.UTF_8)) }
+                    writeText("--$boundary\r\nContent-Disposition: form-data; name=\"prompt\"\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n$finalPrompt\r\n")
+                    refs.forEach { (name, mime, bytes) ->
+                        writeText("--$boundary\r\nContent-Disposition: form-data; name=\"images\"; filename=\"$name\"\r\nContent-Type: $mime\r\n\r\n")
+                        out.write(bytes); writeText("\r\n")
+                    }
+                    writeText("--$boundary--\r\n")
+                    out.flush(); out.close()
+                    val code = connection.responseCode
+                    val responseText = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    val response = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
+                    if (code !in 200..299) throw IllegalStateException(response.optString("error").ifBlank { "Серверийн алдаа ($code)." })
+                    val encoded = response.optString("image_base64")
+                    if (encoded.isBlank()) throw IllegalStateException("AI зассан зураг буцаасангүй.")
+                    val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "HusliinSambar_Edit_" + System.currentTimeMillis() + ".png")
+                        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/HusliinSambar")
+                            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                        }
+                    }
+                    val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("Зургийг хадгалж чадсангүй.")
+                    try {
+                        contentResolver.openOutputStream(uri).use { output ->
+                            requireNotNull(output) { "Зураг бичих боломжгүй." }; output.write(bytes)
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            val done = android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.IS_PENDING, 0) }
+                            contentResolver.update(uri, done, null, null)
+                        }
+                    } catch (error: Exception) { contentResolver.delete(uri, null, null); throw error }
+                    save(load().map { item -> if (item.id == wishId) item.copy(imageUris = (item.imageUris + uri.toString()).distinct().takeLast(5)) else item })
+                    saved = true
+                    message = "✓ AI засвар дууслаа. Шинэ зураг хүслийн самбар болон Gallery-д хадгалагдлаа."
+                } finally { connection.disconnect() }
+            } catch (error: Exception) { message = "Алдаа: " + (error.message ?: "Сервертэй холбогдож чадсангүй.") }
+            runOnUiThread { status.text = message; button.isEnabled = true; if (saved) renderList() }
         }.start()
     }
 
@@ -831,6 +974,17 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
+        if (requestCode == faceEditBaseImageRequest) {
+            val uri = data.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                prefs.edit().putString("face_edit_base_uri", uri.toString()).apply()
+                Toast.makeText(this, "Эх зураг сонгогдлоо. AI зураг хэсэгт буцаж нүүр солихыг эхлүүлнэ үү.", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Зургийн хандалт хадгалж чадсангүй: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (requestCode == faceProfilePerson2Request || requestCode == faceProfilePerson3Request) {
             val key = if (requestCode == faceProfilePerson2Request) "face_profile_person2_uri" else "face_profile_person3_uri"
             val chosen = mutableListOf<android.net.Uri>()
