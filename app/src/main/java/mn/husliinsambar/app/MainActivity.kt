@@ -350,6 +350,7 @@ class MainActivity : Activity() {
         }
         list.addView(TextView(this).apply { text = "Зургийн тайлбар"; setTextColor(green); setPadding(8, 12, 8, 4) })
         list.addView(prompt, LinearLayout.LayoutParams(-1, -2))
+        val status = TextView(this).apply { text = "Сервер байршуулсны дараа HTTPS хаяг болон access token оруулна уу."; textSize = 13f; setTextColor(muted); setPadding(8, 10, 8, 10) }
         val baseImageStatus = TextView(this).apply {
             text = prefs.getString("face_edit_base_uri", null)?.let { "Сонгосон эх зураг: бэлэн" } ?: "Эх зураг сонгоогүй байна."
             textSize = 13f; setTextColor(muted); setPadding(8, 8, 8, 4)
@@ -403,7 +404,6 @@ class MainActivity : Activity() {
             }
         }
         list.addView(editButton, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 10) })
-        val status = TextView(this).apply { text = "Сервер байршуулсны дараа HTTPS хаяг болон access token оруулна уу."; textSize = 13f; setTextColor(muted); setPadding(8, 10, 8, 10) }
         list.addView(status)
         val generate = Button(this).apply {
             text = "✧  AI зураг үүсгэх"; styleGoldButton(this)
