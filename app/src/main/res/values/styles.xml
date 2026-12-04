@@ -1,10 +1,32 @@
 <resources>
-<style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
-    <item name="android:fontFamily">sans</item>
-    <item name="android:colorAccent">#C7A45B</item>
-    <item name="android:statusBarColor">#080A1B</item>
-    <item name="android:navigationBarColor">#102D25</item>
-    <item name="android:windowLightStatusBar">false</item>
-    <item name="android:windowBackground">#080A1B</item>
-</style>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#FFD36A</item>
+        <item name="android:colorControlActivated">#FFD36A</item>
+        <item name="android:colorControlHighlight">#55FFD36A</item>
+        <item name="android:colorBackground">#101327</item>
+        <item name="android:textColorPrimary">#F7F3FF</item>
+        <item name="android:textColorSecondary">#C5BEDA</item>
+        <item name="android:statusBarColor">#080A1B</item>
+        <item name="android:navigationBarColor">#080A1B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#080A1B</item>
+        <item name="android:alertDialogTheme">@style/AppAlertDialogTheme</item>
+        <item name="android:dialogTheme">@style/AppAlertDialogTheme</item>
+    </style>
+    <style name="AppAlertDialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FFD36A</item>
+        <item name="android:colorControlActivated">#FFD36A</item>
+        <item name="android:colorBackground">#211D3B</item>
+        <item name="android:windowBackground">#211D3B</item>
+        <item name="android:textColorPrimary">#F7F3FF</item>
+        <item name="android:textColorSecondary">#C5BEDA</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/AppDialogButton</item>
+    </style>
+    <style name="AppDialogButton" parent="@android:style/Widget.Material.Button.Borderless">
+        <item name="android:textColor">#FFD36A</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+    </style>
 </resources>
