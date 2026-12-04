@@ -738,13 +738,14 @@ class MainActivity : Activity() {
             w.imageUris.take(5).forEach { uri ->
                 imageStrip.addView(ImageView(this).apply {
                     setImageURI(android.net.Uri.parse(uri))
-                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    scaleType = ImageView.ScaleType.CENTER_CROP
                     adjustViewBounds = false
                     background = panelBackground(12f)
                     contentDescription = "Хүслийн зураг"
+                    setOnClickListener { showWishPhoto(uri, w.title) }
                 }, LinearLayout.LayoutParams(
-                    (resources.displayMetrics.widthPixels / resources.displayMetrics.density - 58).toInt(),
-                    420
+                    resources.displayMetrics.widthPixels - (resources.displayMetrics.density * 48).toInt(),
+                    (resources.displayMetrics.density * 420).toInt()
                 ).apply { setMargins(3,4,9,8) })
             }
             val swipeGallery = HorizontalScrollView(this).apply {
