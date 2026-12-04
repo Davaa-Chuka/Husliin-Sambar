@@ -1434,22 +1434,39 @@ class MainActivity : Activity() {
     }
     private fun scheduleFor(wish: String, existing: WishAlarm?) {
         val now = java.util.Calendar.getInstance()
-        TimePickerDialog(this,{ _,h,m ->
-            val dayNames = arrayOf("Ням","Даваа","Мягмар","Лхагва","Пүрэв","Баасан","Бямба")
-            val selected = BooleanArray(7) { index -> (index + 1) in (existing?.repeatDays ?: emptyList()) }
-            AlertDialog.Builder(this).setTitle("Давтах өдрөө сонго (сонгохгүй бол нэг удаа)")
-                .setMultiChoiceItems(dayNames,selected) { _, which, checked -> selected[which] = checked }
-                .setNegativeButton("Буцах",null).setPositiveButton("Хадгалах") { _,_ ->
-                    val days = selected.indices.filter { index -> selected[index] }.map { index -> index + 1 }
-                    val alarms=getAlarms()
-                    val gratitude = load().firstOrNull { it.title == wish }?.gratitude.orEmpty()
-                    val item=WishAlarm(existing?.id ?: (System.currentTimeMillis()%Int.MAX_VALUE).toInt(),wish,h,m,true,days,gratitude)
-                    if(existing==null) alarms.add(item) else { val ix=alarms.indexOfFirst{it.id==existing.id}; if(ix>=0) alarms[ix]=item }
-                    saveAlarms(alarms); applyAlarm(item)
-                    Toast.makeText(this,"Сэрүүлэг хадгалагдлаа: $wish",Toast.LENGTH_LONG).show()
-                    showAlarms()
-                }.show()
-        },existing?.hour ?: now.get(java.util.Calendar.HOUR_OF_DAY),existing?.minute ?: now.get(java.util.Calendar.MINUTE),true).show()
+        val picker = TimePicker(this).apply {
+            setIs24HourView(true)
+            hour = existing?.hour ?: now.get(java.util.Calendar.HOUR_OF_DAY)
+            minute = existing?.minute ?: now.get(java.util.Calendar.MINUTE)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("⏰  СЭРҮҮЛГИЙН ЦАГ СОНГОХ")
+            .setMessage("Цаг, минутыг сонгоод Үргэлжлүүлэх товчийг дарна уу.")
+            .setView(picker)
+            .setNegativeButton("Болих", null)
+            .setPositiveButton("Үргэлжлүүлэх") { _, _ ->
+                val h = picker.hour
+                val m = picker.minute
+                val dayNames = arrayOf("Ням","Даваа","Мягмар","Лхагва","Пүрэв","Баасан","Бямба")
+                val selected = BooleanArray(7) { index -> (index + 1) in (existing?.repeatDays ?: emptyList()) }
+                AlertDialog.Builder(this).setTitle("Давтах өдрөө сонго")
+                    .setMessage(String.format("Сонгосон цаг: %02d:%02d", h, m) + "\nӨдөр сонгохгүй бол нэг удаа дуугарна.")
+                    .setMultiChoiceItems(dayNames,selected) { _, which, checked -> selected[which] = checked }
+                    .setNegativeButton("Буцах",null).setPositiveButton("Хадгалах") { _,_ ->
+                        val days = selected.indices.filter { index -> selected[index] }.map { index -> index + 1 }
+                        val alarms = getAlarms()
+                        val gratitude = load().firstOrNull { it.title == wish }?.gratitude.orEmpty()
+                        val item = WishAlarm(existing?.id ?: (System.currentTimeMillis()%Int.MAX_VALUE).toInt(),wish,h,m,true,days,gratitude)
+                        if(existing==null) alarms.add(item) else {
+                            val ix = alarms.indexOfFirst { it.id == existing.id }
+                            if(ix>=0) alarms[ix] = item
+                        }
+                        saveAlarms(alarms)
+                        applyAlarm(item)
+                        Toast.makeText(this,"Сэрүүлэг хадгалагдлаа: " + String.format("%02d:%02d",h,m),Toast.LENGTH_LONG).show()
+                        showAlarms()
+                    }.show()
+            }.show()
     }
     private fun showAlarms() {
         val alarms=getAlarms()
