@@ -731,20 +731,35 @@ class MainActivity : Activity() {
                     .show()
             }
         })
-        panel.addView(TextView(this).apply { text = w.title; textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFFFFE7A0.toInt()); setPadding(0,8,0,8) })
-        panel.addView(TextView(this).apply { text = w.feeling.ifBlank { w.goal }; textSize = 15f; setTextColor(0xFFE9E4FF.toInt()); setPadding(0,0,0,8) })
         if (w.imageUris.isNotEmpty()) {
-            val gallery = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-            w.imageUris.take(2).forEach { uri ->
-                gallery.addView(ImageView(this).apply {
+            val imageStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            w.imageUris.take(5).forEach { uri ->
+                imageStrip.addView(ImageView(this).apply {
                     setImageURI(android.net.Uri.parse(uri))
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                    adjustViewBounds = true
+                    adjustViewBounds = false
                     background = panelBackground(12f)
-                }, LinearLayout.LayoutParams(0,190,1f).apply { setMargins(3,4,3,8) })
+                    contentDescription = "Хүслийн зураг"
+                }, LinearLayout.LayoutParams(
+                    (resources.displayMetrics.widthPixels / resources.displayMetrics.density - 58).toInt(),
+                    230
+                ).apply { setMargins(3,4,9,8) })
             }
-            panel.addView(gallery)
-            panel.addView(TextView(this).apply { text = "Зураг " + w.imageUris.size + "/5"; textSize = 11f; setTextColor(muted); gravity = Gravity.END })
+            val swipeGallery = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                addView(imageStrip)
+            }
+            panel.addView(swipeGallery, LinearLayout.LayoutParams(-1,-2))
+            panel.addView(TextView(this).apply {
+                text = "Зураг " + w.imageUris.size + "/5  •  Бусад зургийг харахын тулд хажуу тийш шударна уу"
+                textSize = 11f; setTextColor(muted); gravity = Gravity.CENTER
+            })
+        } else {
+            panel.addView(TextView(this).apply {
+                text = "Энэ хүсэлд зураг нэмээгүй байна."
+                textSize = 13f; setTextColor(muted); setPadding(0,12,0,12)
+            })
         }
         val wishButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         wishButtons.addView(Button(this).apply { text = "Хүслээ засах"; styleDarkButton(this); setOnClickListener { editWish(w) } }, LinearLayout.LayoutParams(0,54,1f).apply { setMargins(0,4,4,0) })
