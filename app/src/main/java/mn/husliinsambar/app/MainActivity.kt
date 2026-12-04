@@ -743,7 +743,7 @@ class MainActivity : Activity() {
                     contentDescription = "Хүслийн зураг"
                 }, LinearLayout.LayoutParams(
                     (resources.displayMetrics.widthPixels / resources.displayMetrics.density - 58).toInt(),
-                    230
+                    420
                 ).apply { setMargins(3,4,9,8) })
             }
             val swipeGallery = HorizontalScrollView(this).apply {
@@ -867,34 +867,51 @@ class MainActivity : Activity() {
         }
         items.forEach { w ->
             val card = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(14,14,14,12); background=panelBackground(18f) }
-            card.addView(TextView(this).apply { text=(if(w.done) "✓  " else "✧  ")+w.title; textSize=19f; typeface=Typeface.DEFAULT_BOLD; setTextColor(green) })
-            card.addView(TextView(this).apply { text="${w.category}  •  ${w.timeline}\n${w.feeling}"; textSize=13f; setTextColor(muted); setPadding(0,6,0,6) })
             val steps = suggestedActionSteps(w)
-            val completed = w.completedSteps.filter { it in steps.indices }.toSet()
             val progress = WishProgress.percent(steps.size, w.completedSteps)
-            card.addView(TextView(this).apply { text="ҮЙЛДЛИЙН ЗАМЫН ЗУРАГ  •  $progress%"; textSize=14f; typeface=Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,8,0,4) })
-            val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max=100; this.progress=progress }
-            card.addView(progressBar, LinearLayout.LayoutParams(-1,18))
-            card.addView(TextView(this).apply { text=if(progress==100) "Бүх алхмаа хийлээ! Одоо бодит үр дүнгээ шалгаад хүслээ “Биелсэн” гэж тэмдэглээрэй." else "Дараагийн жижиг алхам: ${steps.getOrNull(steps.indices.firstOrNull { it !in completed } ?: 0) ?: ""}"; textSize=13f; setTextColor(green); setPadding(0,6,0,5) })
-            steps.forEachIndexed { index, step ->
-                val check = CheckBox(this).apply {
-                    text="${index+1}. $step"
-                    textSize=13f
-                    setTextColor(muted)
-                    isChecked=completed.contains(index)
-                    setOnCheckedChangeListener { _, isChecked -> toggleActionStep(w.id,index,isChecked) }
-                }
-                card.addView(check)
-            }
-            card.addView(Button(this).apply { text="Үйлдлийн алхмуудаа өөрчлөх"; textSize=10f; setOnClickListener { editActionSteps(w) } })
             if (w.imageUris.isNotEmpty()) {
                 val gallery = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 w.imageUris.take(5).forEach { uriText ->
-                    val photo = ImageView(this).apply { setImageURI(android.net.Uri.parse(uriText)); scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = w.title }
-                    val params = LinearLayout.LayoutParams(112, 112); params.setMargins(0, 4, 8, 8); gallery.addView(photo, params)
+                    val page = FrameLayout(this)
+                    val photo = ImageView(this).apply {
+                        setImageURI(android.net.Uri.parse(uriText))
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        setBackgroundColor(0xFF080A1B.toInt())
+                        contentDescription = w.title
+                    }
+                    page.addView(photo, FrameLayout.LayoutParams(-1, -1))
+                    val caption = TextView(this).apply {
+                        text = (if (w.done) "✓  " else "✧  ") + w.title
+                        textSize = 19f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(0xFFFFFFFF.toInt())
+                        setPadding(14, 12, 14, 12)
+                        setBackgroundColor(0x99080A1B.toInt())
+                    }
+                    page.addView(caption, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+                    gallery.addView(page, LinearLayout.LayoutParams(
+                        (resources.displayMetrics.widthPixels / resources.displayMetrics.density - 58).toInt(),
+                        420
+                    ).apply { setMargins(0, 2, 8, 8) })
                 }
-                card.addView(gallery)
+                val swipeGallery = HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    overScrollMode = View.OVER_SCROLL_NEVER
+                    addView(gallery)
+                }
+                card.addView(swipeGallery, LinearLayout.LayoutParams(-1, -2))
+                if (w.imageUris.size > 1) card.addView(TextView(this).apply {
+                    text = "Зураг 1–${w.imageUris.size} / 5  •  Хажуу тийш шударна уу"
+                    textSize = 11f; setTextColor(muted); gravity = Gravity.CENTER
+                })
+            } else {
+                card.addView(TextView(this).apply {
+                    text = (if (w.done) "✓  " else "✧  ") + w.title
+                    textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(green)
+                    setPadding(0, 18, 0, 18)
+                })
             }
+            card.addView(TextView(this).apply { text="${w.category}  •  ${w.timeline}\n${w.feeling}"; textSize=13f; setTextColor(muted); setPadding(0,6,0,6) })
             val actions=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
             actions.addView(Button(this).apply { text=if(w.done) "Буцаах" else "Биелсэн"; textSize=10f; setOnClickListener { save(load().map { if(it.id==w.id) it.copy(done=!it.done) else it }); renderList() } })
             actions.addView(Button(this).apply { text="Засах"; textSize=10f; setOnClickListener { editWish(w) } })
@@ -911,6 +928,7 @@ class MainActivity : Activity() {
                 saveAlarms(alarms.filterNot { it.wish == w.title })
                 renderList()
             }.show() } })
+            actions.addView(Button(this).apply { text="Үйлдэл • ${progress}%"; textSize=10f; setOnClickListener { showActionPlanDialog(w) } })
             actions.addView(Button(this).apply { text="Google"; textSize=10f; setOnClickListener { openIdeaSearch("https://www.google.com/search?q=", w.title) } })
             actions.addView(Button(this).apply { text="YouTube"; textSize=10f; setOnClickListener { openIdeaSearch("https://www.youtube.com/results?search_query=", w.title) } })
             card.addView(actions)
