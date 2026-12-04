@@ -323,77 +323,31 @@ class MainActivity : Activity() {
 
     private fun renderAiImageStudio() {
         list.addView(TextView(this).apply { text = "✧  AI ЗУРАГ БҮТЭЭХ"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(8, 20, 8, 12) })
-        list.addView(TextView(this).apply { text = "Хүссэн зургаа үгээр тайлбарлаад үүсгэнэ. Бэлэн зураг сонгосон хүслийн самбарт хадгалагдана."; textSize = 14f; setTextColor(muted); setPadding(8, 4, 8, 12) })
-        val endpoint = EditText(this).apply {
-            hint = "HTTPS серверийн хаяг"
-            setSingleLine(true); setTextColor(green); setHintTextColor(muted); setPadding(12, 10, 12, 10); background = panelBackground(12f)
-            setText(prefs.getString("image_api_endpoint", "") ?: "")
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
-        }
-        list.addView(TextView(this).apply { text = "Серверийн хаяг"; setTextColor(green); setPadding(8, 8, 8, 4) })
-        list.addView(endpoint)
-        val connectionStatus = TextView(this).apply {
-            text = "Серверийн холболтыг шалгаагүй байна."
-            textSize = 13f; setTextColor(muted); setPadding(8, 6, 8, 4)
-        }
-        list.addView(Button(this).apply {
-            text = "Серверийн холболт шалгах"
-            styleDarkButton(this)
-            setOnClickListener {
-                val server = endpoint.text.toString().trim().trimEnd('/')
-                if (!server.startsWith("https://")) {
-                    connectionStatus.text = "HTTPS серверийн бүтэн хаяг оруулна уу."
-                    return@setOnClickListener
-                }
-                isEnabled = false
-                connectionStatus.text = "Холболт шалгаж байна…"
-                Thread {
-                    var result = "Сервертэй холбогдож чадсангүй."
-                    try {
-                        val connection = URL(server + "/health").openConnection() as HttpURLConnection
-                        connection.requestMethod = "GET"
-                        connection.connectTimeout = 10000
-                        connection.readTimeout = 10000
-                        try {
-                            val code = connection.responseCode
-                            val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                            val json = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
-                            result = if (code in 200..299 && json.optBoolean("ok")) "✓ Сервер хэвийн ажиллаж байна. AI зурагны үйлчилгээний тохиргоог дараа нь шалгана." else "Сервер хариу өгсөн ч хэвийн төлөв батлагдсангүй (HTTP $code)."
-                        } finally { connection.disconnect() }
-                    } catch (error: Exception) {
-                        result = "Холболтын алдаа: " + (error.message ?: "Сервер олдсонгүй.")
-                    }
-                    runOnUiThread { connectionStatus.text = result; this@apply.isEnabled = true }
-                }.start()
-            }
+        list.addView(TextView(this).apply {
+            text = "ChatGPT апп руу хүсэлт болон зургаа дамжуулна. ChatGPT-д зургаа үүсгүүлж/засуулсны дараа Gallery-д хадгалаад эндээс хүсэлдээ нэмнэ."
+            textSize = 14f; setTextColor(muted); setPadding(8, 4, 8, 12)
         })
-        list.addView(connectionStatus)
-        val token = EditText(this).apply {
-            hint = "Серверийн түр access token"
-            setSingleLine(true); setTextColor(green); setHintTextColor(muted); setPadding(12, 10, 12, 10); background = panelBackground(12f)
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        list.addView(TextView(this).apply { text = "Access token (хадгалахгүй)"; setTextColor(green); setPadding(8, 8, 8, 4) })
-        list.addView(token)
         val wishItems = load()
         val wishPicker = Spinner(this)
         wishPicker.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, wishItems.map { it.title })
-        list.addView(TextView(this).apply { text = "Зургаа аль хүсэлд хадгалах вэ?"; setTextColor(green); setPadding(8, 12, 8, 4) })
+        list.addView(TextView(this).apply { text = "Үр дүнг аль хүсэлд нэмэх вэ?"; setTextColor(green); setPadding(8, 8, 8, 4) })
         list.addView(wishPicker)
+
         val prompt = EditText(this).apply {
-            hint = "Жишээ: Гэр бүлээрээ далайн эрэг дээр нар жаргах үеэр аз жаргалтай зогсож буй бодит мэт зураг..."
+            hint = "Жишээ: Эх зураг дахь хүмүүсийн царай, төрхийг хэвээр хадгалж, далайн эргийн нар жаргах үеийн бодит мэт зураг болго..."
             minLines = 4; gravity = Gravity.TOP; setTextColor(green); setHintTextColor(muted); setPadding(12, 12, 12, 12); background = panelBackground(12f)
         }
-        list.addView(TextView(this).apply { text = "Зургийн тайлбар"; setTextColor(green); setPadding(8, 12, 8, 4) })
+        list.addView(TextView(this).apply { text = "Зургийн тайлбар / ChatGPT-д өгөх заавар"; setTextColor(green); setPadding(8, 12, 8, 4) })
         list.addView(prompt, LinearLayout.LayoutParams(-1, -2))
-        val status = TextView(this).apply { text = "Сервер байршуулсны дараа HTTPS хаяг болон access token оруулна уу."; textSize = 13f; setTextColor(muted); setPadding(8, 10, 8, 10) }
+
         val baseImageStatus = TextView(this).apply {
             text = prefs.getString("face_edit_base_uri", null)?.let { "Сонгосон эх зураг: бэлэн" } ?: "Эх зураг сонгоогүй байна."
             textSize = 13f; setTextColor(muted); setPadding(8, 8, 8, 4)
         }
-        list.addView(TextView(this).apply { text = "НҮҮР СОЛИХ • ЭХ ЗУРАГ"; setTextColor(gold); setPadding(8, 16, 8, 4) })
+        list.addView(TextView(this).apply { text = "ЗУРАГ ЗАСВАРЛАХ ЭХ ЗУРАГ"; setTextColor(gold); setPadding(8, 16, 8, 4) })
         list.addView(Button(this).apply {
-            text = "Галерейгаас засах зургаа сонгох"
+            text = "Галерейгаас эх зураг сонгох"
+            styleDarkButton(this)
             setOnClickListener {
                 val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
@@ -402,67 +356,67 @@ class MainActivity : Activity() {
             }
         })
         list.addView(baseImageStatus)
-        list.addView(TextView(this).apply {
-            text = "Зурагт байгаа аль хүний нүүрийг солихоо сонгоно. Сонгоогүй хүний нүүрийг өөрчлөхгүй байх зааврыг AI-д өгнө."
-            textSize = 13f; setTextColor(muted); setPadding(8, 6, 8, 8)
-        })
-        val person1 = CheckBox(this).apply { text = "1-р хүн — миний камераар бүртгэсэн нүүр"; setTextColor(green); isChecked = true }
-        val person2 = CheckBox(this).apply { text = "2-р хүн — галерейн нүүрний лавлах"; setTextColor(green) }
-        val person3 = CheckBox(this).apply { text = "3-р хүн — галерейн нүүрний лавлах"; setTextColor(green) }
-        list.addView(person1); list.addView(person2); list.addView(person3)
-        val editButton = Button(this).apply {
-            text = "✧  Сонгосон нүүрийг зурагт тааруулах"
-            styleGoldButton(this)
-            setOnClickListener {
-                val server = endpoint.text.toString().trim().trimEnd('/')
-                val secret = token.text.toString().trim()
-                val description = prompt.text.toString().trim()
-                val wish = wishItems.getOrNull(wishPicker.selectedItemPosition)
-                val base = prefs.getString("face_edit_base_uri", null)
-                val selected = listOf(1 to person1.isChecked, 2 to person2.isChecked, 3 to person3.isChecked).filter { it.second }.map { it.first }
-                if (!server.startsWith("https://") || secret.isBlank() || description.isBlank() || wish == null) {
-                    status.text = "HTTPS сервер, access token, тайлбар болон хадгалах хүслээ шалгана уу."; return@setOnClickListener
-                }
-                if (base.isNullOrBlank()) { status.text = "Эхлээд засах зургаа сонгоно уу."; return@setOnClickListener }
-                if (selected.isEmpty()) { status.text = "Нүүр солих хүнийг дор хаяж нэгийг сонгоно уу."; return@setOnClickListener }
-                val missing = selected.filter { id ->
-                    when(id) {
-                        1 -> try { JSONArray(prefs.getString("face_profile_photos", "[]")).length() == 0 } catch (_: Exception) { true }
-                        2 -> getGalleryFaceProfileUris("face_profile_person2_uri").isEmpty()
-                        else -> getGalleryFaceProfileUris("face_profile_person3_uri").isEmpty()
+
+        val status = TextView(this).apply {
+            text = "Эхлээд тайлбараа бичнэ. Зураг засах бол эх зураг сонгоно."
+            textSize = 13f; setTextColor(muted); setPadding(8, 10, 8, 10)
+        }
+        fun shareWithChatGpt(includeImage: Boolean) {
+            val description = prompt.text.toString().trim()
+            val wish = wishItems.getOrNull(wishPicker.selectedItemPosition)
+            if (description.isBlank() || wish == null) {
+                status.text = "Зургийн тайлбар болон хүсэл сонгоно уу."
+                return
+            }
+            val imageUri = prefs.getString("face_edit_base_uri", null)?.let { android.net.Uri.parse(it) }
+            if (includeImage && imageUri == null) {
+                status.text = "Эхлээд Gallery-гаас засах зургаа сонгоно уу."
+                return
+            }
+            val instruction = "Би Хүслийн самбар апп-аас хүсэлт илгээж байна. Зорилтот хүсэл: ${wish.title}.\n\nЗААВАР: ${description}\n\nХэрэв зураг хавсаргасан бол түүнийг эх зураг болгон ашигла. Зааварт заагаагүй хүмүүсийн царай, төрх болон зургийн чухал хэсгийг өөрчлөхгүй. Үр дүнг зураг хэлбэрээр гарга."
+            try {
+                val shareIntent = if (includeImage && imageUri != null) {
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = contentResolver.getType(imageUri) ?: "image/*"
+                        putExtra(Intent.EXTRA_TEXT, instruction)
+                        putExtra(Intent.EXTRA_STREAM, imageUri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        clipData = android.content.ClipData.newUri(contentResolver, "Хүслийн самбар эх зураг", imageUri)
+                    }
+                } else {
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, instruction)
                     }
                 }
-                if (missing.isNotEmpty()) { status.text = "Сонгосон хүний нүүрний лавлах дутуу байна: " + missing.joinToString(", ") + "-р хүн."; return@setOnClickListener }
-                prefs.edit().putString("image_api_endpoint", server).apply()
-                isEnabled = false
-                status.text = "Эх зураг болон сонгосон нүүрний лавлахыг серверт илгээж байна…"
-                generateFaceEditedImage(server, secret, description, wish.id, android.net.Uri.parse(base), selected, status, this)
+                startActivity(Intent.createChooser(shareIntent, "ChatGPT-д илгээх"))
+                status.text = "ChatGPT нээгдэхэд хүсэлтээ илгээнэ үү. Зураг үүссэний дараа Gallery-д хадгална."
+            } catch (_: android.content.ActivityNotFoundException) {
+                status.text = "Хуваалцах апп олдсонгүй. ChatGPT апп суусан эсэхийг шалгана уу."
+            } catch (error: Exception) {
+                status.text = "Илгээхэд алдаа гарлаа: " + (error.message ?: "дахин оролдоно уу.")
             }
         }
-        list.addView(editButton, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 10) })
+
+        list.addView(Button(this).apply {
+            text = "✧  Сонгосон эх зургийг ChatGPT-ээр засах"
+            styleGoldButton(this)
+            setOnClickListener { shareWithChatGpt(true) }
+        }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) })
+        list.addView(Button(this).apply {
+            text = "✧  ChatGPT-ээр шинэ зураг үүсгэх"
+            styleGoldButton(this)
+            setOnClickListener { shareWithChatGpt(false) }
+        }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 4, 0, 8) })
         list.addView(status)
-        val generate = Button(this).apply {
-            text = "✧  AI зураг үүсгэх"; styleGoldButton(this)
-            setOnClickListener {
-                val server = endpoint.text.toString().trim().trimEnd('/')
-                val secret = token.text.toString().trim()
-                val description = prompt.text.toString().trim()
-                val wish = wishItems.getOrNull(wishPicker.selectedItemPosition)
-                if (!server.startsWith("https://")) { status.text = "HTTPS серверийн бүтэн хаяг оруулна уу. Сервер одоогоор байршаагүй байна."; return@setOnClickListener }
-                if (secret.isBlank() || description.isBlank() || wish == null) { status.text = "Access token, зургийн тайлбар болон хадгалах хүслээ сонгоно уу."; return@setOnClickListener }
-                prefs.edit().putString("image_api_endpoint", server).apply()
-                isEnabled = false
-                status.text = "AI зураг үүсгэж байна… Түр хүлээнэ үү."
-                generateWishImage(server, secret, description, wish.id, status, this)
-            }
-        }
-        list.addView(generate, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 12, 0, 10) })
         list.addView(TextView(this).apply {
-            text = """НУУЦЛАЛ, ТӨЛБӨР
-• OpenAI API тусдаа төлбөртэй; ChatGPT Go багцад багтдаггүй.
-• Access token аппд хадгалагдахгүй, зөвхөн энэ хүсэлтэд ашиглагдана.
-• Нүүрний зураг ашиглахдаа тухайн хүний зөвшөөрлийг авна.
-• Нүүр солих нь AI засвар тул яг ижил төрхийг 100% батлахгүй. Илгээхдээ зөвшөөрөлтэй зураг ашиглана."""
+            text = """АШИГЛАХ ЗААВАР
+1. Хүсэлтээ бичнэ. Засварлах бол эх зургаа сонгоно.
+2. Тохирох товчийг дарж ChatGPT-г сонгоод хүсэлтээ илгээнэ.
+3. ChatGPT-ийн гаргасан зургийг утасны Gallery-д хадгална.
+4. Хүслийн самбартаа буцаж, тухайн хүслээ засах хэсгээс Gallery-ийн зургаа нэмнэ.
+
+АНХААР: Энэ нь ChatGPT апп руу гараар дамжуулах арга. Хүслийн самбар ChatGPT-ийн зургийг автоматаар буцаан татаж авч чадахгүй. ChatGPT Go захиалга нь OpenAI API эрх биш. Нүүрний зураг ашиглахдаа тухайн хүний зөвшөөрлийг авна."""
             textSize = 12f; setTextColor(muted); setPadding(10, 12, 10, 18); background = panelBackground(14f)
         })
     }
