@@ -844,7 +844,8 @@ class MainActivity : Activity() {
                         (0 until (o.optJSONArray("repeatDays")?.length() ?: 0))
                             .mapNotNull { o.optJSONArray("repeatDays")?.optInt(it) },
                         o.optString("gratitude")
-                    )
+                    ),
+                    requestPermissionIfNeeded = false
                 )
             }
         } catch (failure: Exception) {
@@ -908,7 +909,7 @@ class MainActivity : Activity() {
         candidate.add(java.util.Calendar.DAY_OF_YEAR,7)
         return candidate
     }
-    private fun applyAlarm(a: WishAlarm) {
+    private fun applyAlarm(a: WishAlarm, requestPermissionIfNeeded: Boolean = true) {
         val am = getSystemService(ALARM_SERVICE) as AlarmManager
         val intent = Intent(this, AlarmReceiver::class.java).putExtra("wish",a.wish).putExtra("gratitude",a.gratitude).putExtra("alarmId",a.id)
         val pi = PendingIntent.getBroadcast(this,a.id,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -916,6 +917,9 @@ class MainActivity : Activity() {
         val c = nextAlarmCalendar(a.hour,a.minute,a.repeatDays)
 
         if (android.os.Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+            if (!requestPermissionIfNeeded) {
+                throw IllegalStateException("Яг цагийн сэрүүлгийн зөвшөөрөл олгогдоогүй байна.")
+            }
             startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:$packageName")))
             Toast.makeText(this,"Яг цагийн сэрүүлгийн зөвшөөрөл өгнө үү.",Toast.LENGTH_LONG).show()
             return
