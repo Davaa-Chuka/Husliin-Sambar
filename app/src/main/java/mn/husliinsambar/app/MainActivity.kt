@@ -1108,15 +1108,6 @@ class MainActivity : Activity() {
             textSize = 21f; typeface = Typeface.create("serif", Typeface.BOLD)
             setTextColor(0xFFFFD36A.toInt()); setPadding(4, 8, 4, 12)
         })
-        addWishSection(box, "✧", "ХҮСЭЛ БА МЭДРЭМЖ", 0xFF7357C8.toInt())
-        box.addView(title)
-        box.addView(TextView(this).apply { text="Ангиллаа сонго"; textSize=12f; setTextColor(0xFFB8B5D0.toInt()); setPadding(4,8,4,2) })
-        box.addView(category)
-        box.addView(timeline); box.addView(feeling)
-        addWishSection(box, "◎", "ЗОРИЛГО • ТӨЛӨВЛӨГӨӨ • АЛХАМ", 0xFF167F78.toInt())
-        box.addView(goal); box.addView(plan); box.addView(nextAction)
-        addWishSection(box, "♡", "ТАЛАРХЛЫН ҮГ", 0xFFB46A42.toInt())
-        box.addView(gratitude)
         box.addView(TextView(this).apply {
             text = "ЗУРАГ НЭМЭХ • НЭГ ХҮСЭЛД 1–5 ЗУРАГ"
             textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,14,0,4)
@@ -1140,6 +1131,15 @@ class MainActivity : Activity() {
         imagePreviewContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(imagePreviewContainer)
         renderEditingImagePreviews()
+        addWishSection(box, "✧", "ХҮСЭЛ БА МЭДРЭМЖ", 0xFF7357C8.toInt())
+        box.addView(title)
+        box.addView(TextView(this).apply { text="Ангиллаа сонго"; textSize=12f; setTextColor(0xFFB8B5D0.toInt()); setPadding(4,8,4,2) })
+        box.addView(category)
+        box.addView(timeline); box.addView(feeling)
+        addWishSection(box, "◎", "ЗОРИЛГО • ТӨЛӨВЛӨГӨӨ • АЛХАМ", 0xFF167F78.toInt())
+        box.addView(goal); box.addView(plan); box.addView(nextAction)
+        addWishSection(box, "♡", "ТАЛАРХЛЫН ҮГ", 0xFFB46A42.toInt())
+        box.addView(gratitude)
         val scroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
             addView(box)
@@ -1172,17 +1172,42 @@ class MainActivity : Activity() {
     private fun renderEditingImagePreviews() {
         val target = imagePreviewContainer ?: return
         target.removeAllViews()
+        target.orientation = LinearLayout.HORIZONTAL
         editingImageUris.forEachIndexed { index, value ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            row.addView(ImageView(this).apply { setImageURI(android.net.Uri.parse(value)); scaleType = ImageView.ScaleType.CENTER_CROP }, LinearLayout.LayoutParams(76, 76).apply { setMargins(0,4,10,4) })
-            row.addView(TextView(this).apply { text = "Зураг ${index + 1}"; setTextColor(green); textSize = 14f }, LinearLayout.LayoutParams(0,-2,1f))
-            row.addView(Button(this).apply { text = "－"; setOnClickListener {
-                val removed = editingImageUris.removeAt(index)
-                try { contentResolver.releasePersistableUriPermission(android.net.Uri.parse(removed), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-                imageStatusView?.text = "📷  ХҮСЛИЙН ЗУРАГ: ${editingImageUris.size}/5"
-                renderEditingImagePreviews()
-            } })
-            target.addView(row)
+            val tile = FrameLayout(this).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(0xFF30264F.toInt(), 0xFF17172D.toInt())
+                ).apply { cornerRadius=14f; setStroke(1,0xFFFFD36A.toInt()) }
+            }
+            val photo = ImageView(this).apply {
+                setImageURI(android.net.Uri.parse(value)); scaleType=ImageView.ScaleType.CENTER_CROP
+                setOnClickListener { showWishPhoto(value, "Зураг ${index+1}") }
+            }
+            tile.addView(photo,FrameLayout.LayoutParams(-1,-1))
+            val remove = Button(this).apply {
+                text="－"; textSize=12f; setTextColor(0xFFFFFFFF.toInt())
+                background=GradientDrawable().apply { shape=GradientDrawable.OVAL; setColor(0xFFE34B64.toInt()) }
+                setPadding(0,0,0,0)
+                setOnClickListener {
+                    val removed=editingImageUris.removeAt(index)
+                    try { contentResolver.releasePersistableUriPermission(android.net.Uri.parse(removed),Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_:Exception) {}
+                    imageStatusView?.text="📷  ХҮСЛИЙН ЗУРАГ: ${editingImageUris.size}/5"
+                    renderEditingImagePreviews()
+                }
+            }
+            tile.addView(remove,FrameLayout.LayoutParams(34,34,Gravity.TOP or Gravity.END))
+            target.addView(tile,LinearLayout.LayoutParams(92,112).apply { setMargins(0,4,8,6) })
+        }
+        if(editingImageUris.size<5) {
+            val addTile=Button(this).apply {
+                text="＋"; textSize=28f; setTextColor(0xFFFFD36A.toInt())
+                background=GradientDrawable().apply { cornerRadius=14f; setColor(0xFF24213F.toInt()); setStroke(2,0xFFFFD36A.toInt()) }
+                setOnClickListener { if(editingImageUris.size<5) {
+                    val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type="image/*"; putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true) }
+                    startActivityForResult(intent,imagePickerRequest)
+                } }
+            }
+            target.addView(addTile,LinearLayout.LayoutParams(92,112).apply { setMargins(0,4,8,6) })
         }
     }
 
