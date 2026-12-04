@@ -793,25 +793,89 @@ class MainActivity : Activity() {
         require(root.optString("app") == "HusliinSambar") { "Энэ аппын нөөц файл биш байна" }
         val wishes = root.optJSONArray("wishes") ?: JSONArray()
         val alarms = root.optJSONArray("alarms") ?: JSONArray()
-        // Cancel existing scheduled alarms before replacing the saved alarm list.
-        val oldAlarms = JSONArray(prefs.getString("alarms_json", "[]"))
-        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
-        for (i in 0 until oldAlarms.length()) {
-            val old = oldAlarms.optJSONObject(i) ?: continue
-            val oldId = old.optInt("id")
-            val oldIntent = Intent(this, AlarmReceiver::class.java)
-            val oldPending = PendingIntent.getBroadcast(this, oldId, oldIntent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
-            if (oldPending != null) alarmManager.cancel(oldPending)
+
+        // Keep a complete snapshot so a scheduling or persistence failure can restore the
+        // previous data and recreate its alarms instead of leaving a half-restored app.
+        val oldWishes = prefs.getString("wishes_json", "[]") ?: "[]"
+        val oldAlarms = prefs.getString("alarms_json", "[]") ?: "[]"
+        val oldDeclaration = prefs.getString("declaration", "") ?: ""
+        val oldReadLessons = prefs.getStringSet("read_lessons", emptySet())?.toSet() ?: emptySet()
+        val oldAlarmItems = JSONArray(oldAlarms)
+        val newAlarmItems = alarms
+
+        fun cancelScheduled(items: JSONArray) {
+            val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val id = item.optInt("id", -1)
+                if (id <= 0) continue
+                val pending = PendingIntent.getBroadcast(
+                    this, id, Intent(this, AlarmReceiver::class.java),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                )
+                if (pending != null) {
+                    alarmManager.cancel(pending)
+                    pending.cancel()
+                }
+            }
         }
-        prefs.edit()
-            .putString("wishes_json", wishes.toString())
-            .putString("alarms_json", alarms.toString())
-            .putString("declaration", root.optString("declaration", ""))
-            .putStringSet("read_lessons", (0 until (root.optJSONArray("readLessons")?.length() ?: 0)).mapNotNull { root.optJSONArray("readLessons")?.optString(it) }.toSet())
-            .apply()
-        for (i in 0 until alarms.length()) {
-            val o = alarms.optJSONObject(i) ?: continue
-            applyAlarm(WishAlarm(o.optInt("id"), o.optString("wish"), o.optInt("hour"), o.optInt("minute"), o.optBoolean("enabled", true), (0 until (o.optJSONArray("repeatDays")?.length() ?: 0)).mapNotNull { o.optJSONArray("repeatDays")?.optInt(it) }, o.optString("gratitude")))
+
+        try {
+            cancelScheduled(oldAlarmItems)
+            val saved = prefs.edit()
+                .putString("wishes_json", wishes.toString())
+                .putString("alarms_json", alarms.toString())
+                .putString("declaration", root.optString("declaration", ""))
+                .putStringSet(
+                    "read_lessons",
+                    (0 until (root.optJSONArray("readLessons")?.length() ?: 0))
+                        .mapNotNull { root.optJSONArray("readLessons")?.optString(it) }
+                        .toSet()
+                )
+                .commit()
+            check(saved) { "Мэдээллийг төхөөрөмжид хадгалж чадсангүй." }
+
+            for (i in 0 until newAlarmItems.length()) {
+                val o = newAlarmItems.optJSONObject(i) ?: continue
+                applyAlarm(
+                    WishAlarm(
+                        o.optInt("id"), o.optString("wish"), o.optInt("hour"),
+                        o.optInt("minute"), o.optBoolean("enabled", true),
+                        (0 until (o.optJSONArray("repeatDays")?.length() ?: 0))
+                            .mapNotNull { o.optJSONArray("repeatDays")?.optInt(it) },
+                        o.optString("gratitude")
+                    )
+                )
+            }
+        } catch (failure: Exception) {
+            try {
+                cancelScheduled(newAlarmItems)
+                val rolledBack = prefs.edit()
+                    .putString("wishes_json", oldWishes)
+                    .putString("alarms_json", oldAlarms)
+                    .putString("declaration", oldDeclaration)
+                    .putStringSet("read_lessons", oldReadLessons)
+                    .commit()
+                check(rolledBack) { "Өмнөх мэдээллийг буцааж хадгалж чадсангүй." }
+                for (i in 0 until oldAlarmItems.length()) {
+                    val o = oldAlarmItems.optJSONObject(i) ?: continue
+                    applyAlarm(
+                        WishAlarm(
+                            o.optInt("id"), o.optString("wish"), o.optInt("hour"),
+                            o.optInt("minute"), o.optBoolean("enabled", true),
+                            (0 until (o.optJSONArray("repeatDays")?.length() ?: 0))
+                                .mapNotNull { o.optJSONArray("repeatDays")?.optInt(it) },
+                            o.optString("gratitude")
+                        )
+                    )
+                }
+            } catch (rollbackFailure: Exception) {
+                failure.addSuppressed(rollbackFailure)
+            }
+            throw IllegalStateException(
+                "Сэргээх явцад алдаа гарсан тул өмнөх мэдээллийг буцаахыг оролдлоо: ${failure.message}",
+                failure
+            )
         }
     }
 
