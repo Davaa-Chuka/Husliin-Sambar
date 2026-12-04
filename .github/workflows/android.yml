@@ -1,5 +1,5 @@
 name: Android Quality Checks
-run-name: Android verification • ${{ github.sha }}
+run-name: Android verification • ${{ github.sha }} • build
 on:
   workflow_dispatch:
   push:
