@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private var declarationDraft = ""
     private var editingImageUris = mutableListOf<String>()
     private var imageStatusView: TextView? = null
+    private var imagePreviewContainer: LinearLayout? = null
     private val imagePickerRequest = 4102
     private val faceProfilePerson2Request = 5202
     private val faceProfilePerson3Request = 5203
@@ -875,9 +876,10 @@ class MainActivity : Activity() {
                     val page = FrameLayout(this)
                     val photo = ImageView(this).apply {
                         setImageURI(android.net.Uri.parse(uriText))
-                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        scaleType = ImageView.ScaleType.CENTER_CROP
                         setBackgroundColor(0xFF080A1B.toInt())
                         contentDescription = w.title
+                        setOnClickListener { showWishPhoto(uriText, w.title) }
                     }
                     page.addView(photo, FrameLayout.LayoutParams(-1, -1))
                     val caption = TextView(this).apply {
@@ -890,8 +892,8 @@ class MainActivity : Activity() {
                     }
                     page.addView(caption, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
                     gallery.addView(page, LinearLayout.LayoutParams(
-                        (resources.displayMetrics.widthPixels / resources.displayMetrics.density - 58).toInt(),
-                        420
+                        resources.displayMetrics.widthPixels - (resources.displayMetrics.density * 48).toInt(),
+                        (resources.displayMetrics.density * 420).toInt()
                     ).apply { setMargins(0, 2, 8, 8) })
                 }
                 val swipeGallery = HorizontalScrollView(this).apply {
@@ -929,6 +931,7 @@ class MainActivity : Activity() {
                 renderList()
             }.show() } })
             actions.addView(Button(this).apply { text="Үйлдэл • ${progress}%"; textSize=10f; setOnClickListener { showActionPlanDialog(w) } })
+            actions.addView(Button(this).apply { text="Сэрүүлэг"; textSize=10f; setOnClickListener { scheduleFor(w.title, null) } })
             actions.addView(Button(this).apply { text="Google"; textSize=10f; setOnClickListener { openIdeaSearch("https://www.google.com/search?q=", w.title) } })
             actions.addView(Button(this).apply { text="YouTube"; textSize=10f; setOnClickListener { openIdeaSearch("https://www.youtube.com/results?search_query=", w.title) } })
             card.addView(actions)
@@ -1045,7 +1048,24 @@ class MainActivity : Activity() {
             textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,14,0,4)
         })
         box.addView(pickImages)
+        box.addView(Button(this).apply {
+            text = "－  Сонгосон зургаас хасах"
+            styleDarkButton(this)
+            setOnClickListener {
+                if (editingImageUris.isEmpty()) Toast.makeText(this@MainActivity, "Хасах зураг алга байна.", Toast.LENGTH_SHORT).show()
+                else AlertDialog.Builder(this@MainActivity).setTitle("Хасах зургаа сонгоно уу")
+                    .setItems(editingImageUris.mapIndexed { index, _ -> "${index + 1}. Зураг" }.toTypedArray()) { _, which ->
+                        val removed = editingImageUris.removeAt(which)
+                        try { contentResolver.releasePersistableUriPermission(android.net.Uri.parse(removed), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                        imageStatusView?.text = "📷  ХҮСЛИЙН ЗУРАГ: ${editingImageUris.size}/5"
+                        renderEditingImagePreviews()
+                    }.setNegativeButton("Болих", null).show()
+            }
+        })
         box.addView(imageStatusView)
+        imagePreviewContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(imagePreviewContainer)
+        renderEditingImagePreviews()
         val scroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
             addView(box)
@@ -1059,6 +1079,23 @@ class MainActivity : Activity() {
                 save(all); renderList()
             }
         }.show()
+    }
+
+    private fun renderEditingImagePreviews() {
+        val target = imagePreviewContainer ?: return
+        target.removeAllViews()
+        editingImageUris.forEachIndexed { index, value ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(ImageView(this).apply { setImageURI(android.net.Uri.parse(value)); scaleType = ImageView.ScaleType.CENTER_CROP }, LinearLayout.LayoutParams(76, 76).apply { setMargins(0,4,10,4) })
+            row.addView(TextView(this).apply { text = "Зураг ${index + 1}"; setTextColor(green); textSize = 14f }, LinearLayout.LayoutParams(0,-2,1f))
+            row.addView(Button(this).apply { text = "－"; setOnClickListener {
+                val removed = editingImageUris.removeAt(index)
+                try { contentResolver.releasePersistableUriPermission(android.net.Uri.parse(removed), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                imageStatusView?.text = "📷  ХҮСЛИЙН ЗУРАГ: ${editingImageUris.size}/5"
+                renderEditingImagePreviews()
+            } })
+            target.addView(row)
+        }
     }
 
     private fun readZipEntryLimited(input: java.io.InputStream, maxBytes: Long): ByteArray {
@@ -1272,6 +1309,7 @@ class MainActivity : Activity() {
             editingImageUris.add(uri.toString())
         }
         imageStatusView?.text = "📷  ХҮСЛИЙН ЗУРАГ: " + editingImageUris.size + "/5"
+        renderEditingImagePreviews()
         if (newUris.size > availableSlots) {
             Toast.makeText(this, "Нэг хүсэлд хамгийн ихдээ 5 зураг нэмнэ.", Toast.LENGTH_SHORT).show()
         }
@@ -1440,12 +1478,33 @@ class MainActivity : Activity() {
             if (!requestPermissionIfNeeded) {
                 throw IllegalStateException("Яг цагийн сэрүүлгийн зөвшөөрөл олгогдоогүй байна.")
             }
+            prefs.edit().putBoolean("pending_alarm_permission", true).apply()
+            Toast.makeText(this,"Яг цагийн сэрүүлгийн зөвшөөрөл нээж байна. Зөвшөөрөөд апп руу буцаж орно уу.",Toast.LENGTH_LONG).show()
             startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:$packageName")))
-            Toast.makeText(this,"Яг цагийн сэрүүлгийн зөвшөөрөл өгнө үү.",Toast.LENGTH_LONG).show()
             return
         }
         if (android.os.Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,c.timeInMillis,pi) else am.setExact(AlarmManager.RTC_WAKEUP,c.timeInMillis,pi)
     }
+    private fun showWishPhoto(uriText: String, wishTitle: String) {
+        val image = ImageView(this).apply { setImageURI(android.net.Uri.parse(uriText)); scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(0xFF080A1B.toInt()) }
+        val dialog = AlertDialog.Builder(this).setTitle(wishTitle).setView(image).setPositiveButton("Хаах", null).create()
+        dialog.show()
+        dialog.window?.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::list.isInitialized) return
+        val pending = prefs.getBoolean("pending_alarm_permission", false)
+        if (pending && (android.os.Build.VERSION.SDK_INT < 31 || (getSystemService(ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms())) {
+            prefs.edit().putBoolean("pending_alarm_permission", false).apply()
+            getAlarms().filter { it.enabled }.forEach { alarm ->
+                try { applyAlarm(alarm, false) } catch (e: Exception) { Toast.makeText(this, "Сэрүүлэг тохируулж чадсангүй: ${e.message}", Toast.LENGTH_LONG).show() }
+            }
+            Toast.makeText(this, "Сэрүүлгийн зөвшөөрөл авлаа. Идэвхтэй сэрүүлгүүдийг дахин тохирууллаа.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun chooseAlarm() {
         val wishes = load()
         if (wishes.isEmpty()) { editWish(null); return }
