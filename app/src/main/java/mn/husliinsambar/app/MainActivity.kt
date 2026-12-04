@@ -491,6 +491,7 @@ class MainActivity : Activity() {
         if (tab == 3) {
             val dreams = load()
             list.addView(TextView(this).apply { text = "✦  МИНИЙ МӨРӨӨДЛИЙН САМБАР"; textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(6,18,6,12) })
+            list.addView(Button(this).apply { text = "⬇  Самбарын бүх зургийг утсанд татах"; setOnClickListener { saveAllBoardImages() } })
             if (dreams.isEmpty()) list.addView(TextView(this).apply { text = "Энд таны хүсэл, зорилго, мөрөөдлийн зургууд харагдана. Эхлээд хүсэл нэмээрэй."; setTextColor(muted); textSize = 15f; setPadding(12,20,12,20) })
             dreams.forEach { w ->
                 val tile = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12,12,12,12); setBackgroundColor(0xFF171A35.toInt()) }
@@ -500,6 +501,7 @@ class MainActivity : Activity() {
                     photos.addView(image, LinearLayout.LayoutParams(0, 130, 1f).apply { setMargins(3,3,3,8) })
                 }
                 if (w.imageUris.isNotEmpty()) tile.addView(photos)
+                if (w.imageUris.isNotEmpty()) tile.addView(Button(this).apply { text = "⬇  Энэ хүслийн зургийг татах"; setOnClickListener { saveWishImages(w) } })
                 tile.addView(TextView(this).apply { text = "✧  ${w.title}"; textSize = 18f; typeface = Typeface.DEFAULT_BOLD; setTextColor(green) })
                 tile.addView(TextView(this).apply { text = "Зорилго: ${w.goal.ifBlank { "Тодорхойлоогүй" }}\nТөлөвлөгөө: ${w.plan.ifBlank { "Төлөвлөөгүй" }}\nДараагийн алхам: ${w.nextAction.ifBlank { "Алхам нэмээгүй" }}"; textSize = 13f; setTextColor(muted); setPadding(0,6,0,0) })
                 tile.setOnClickListener { editWish(w) }
@@ -604,6 +606,66 @@ class MainActivity : Activity() {
             val lp=LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,10,0,0); list.addView(card,lp)
         }
         if(items.isEmpty()) list.addView(TextView(this).apply { text="Одоогоор хүсэл алга. Шинэ хүсэл нэмээрэй."; textSize=15f; setTextColor(muted); gravity=Gravity.CENTER; setPadding(20,45,20,20) })
+    }
+
+    private fun saveWishImageToGallery(uriText: String, wishTitle: String, index: Int): Boolean {
+        return try {
+            val sourceUri = android.net.Uri.parse(uriText)
+            val mime = contentResolver.getType(sourceUri) ?: "image/jpeg"
+            val extension = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "jpg"
+            val safeTitle = wishTitle.replace(Regex("[^A-Za-z0-9А-Яа-я_-]"), "_").take(35).ifBlank { "HusliinZurag" }
+            val fileName = "${safeTitle}_${index}_${System.currentTimeMillis()}.${extension}"
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, mime)
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/HusliinSambar")
+                    put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val target = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: error("Gallery-д хадгалах боломжгүй")
+            try {
+                contentResolver.openInputStream(sourceUri).use { input ->
+                    requireNotNull(input) { "Эх зургийг уншиж чадсангүй" }
+                    contentResolver.openOutputStream(target).use { output ->
+                        requireNotNull(output) { "Зураг хадгалах боломжгүй" }
+                        input.copyTo(output)
+                    }
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    val done = android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.IS_PENDING, 0) }
+                    contentResolver.update(target, done, null, null)
+                }
+                true
+            } catch (error: Exception) {
+                contentResolver.delete(target, null, null)
+                throw error
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun saveWishImages(wish: Wish) {
+        if (wish.imageUris.isEmpty()) {
+            Toast.makeText(this, "Энэ хүсэлд хадгалах зураг алга.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        var saved = 0
+        wish.imageUris.forEachIndexed { index, uri -> if (saveWishImageToGallery(uri, wish.title, index + 1)) saved++ }
+        Toast.makeText(this, "${saved}/${wish.imageUris.size} зураг Gallery → Pictures/HusliinSambar хавтсанд хадгаллаа.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun saveAllBoardImages() {
+        val all = load().flatMap { wish -> wish.imageUris.mapIndexed { index, uri -> Triple(wish, uri, index + 1) } }
+        if (all.isEmpty()) {
+            Toast.makeText(this, "Самбар дээр хадгалах зураг алга.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        var saved = 0
+        all.forEach { (wish, uri, index) -> if (saveWishImageToGallery(uri, wish.title, index)) saved++ }
+        Toast.makeText(this, "${saved}/${all.size} зураг Gallery → Pictures/HusliinSambar хавтсанд хадгаллаа.", Toast.LENGTH_LONG).show()
     }
 
     private fun openIdeaSearch(baseUrl: String, query: String) {
