@@ -92,9 +92,17 @@ class FaceProfileActivity : ComponentActivity() {
                 val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
                 detector.process(input)
                     .addOnSuccessListener { faces ->
-                        // Multiple faces make the intended profile owner ambiguous; require exactly one.
+                        // Require exactly one face and enough face detail for dependable angle estimation.
                         val face = faces.singleOrNull()
-                        runOnUiThread { updatePose(face?.headEulerAngleY, face?.headEulerAngleX, face != null) }
+                        val faceIsUsable = face?.let {
+                            FacePoseValidator.isLargeEnough(
+                                it.boundingBox.width(), it.boundingBox.height(),
+                                input.width, input.height
+                            )
+                        } ?: false
+                        runOnUiThread {
+                            updatePose(face?.headEulerAngleY, face?.headEulerAngleX, faceIsUsable)
+                        }
                     }
                     .addOnFailureListener {
                         runOnUiThread {
@@ -121,7 +129,7 @@ class FaceProfileActivity : ComponentActivity() {
         if (!hasFace || yaw == null || pitch == null) {
             stablePoseFrames = 0
             poseReady=false; capture.isEnabled=false
-            status.text="Нэг л нүүр илэрсэн байх ёстой. Нүүрээ гэрэлтэй орчинд, камерын голд байрлуулна уу."
+            status.text="Нэг нүүрээ камерын голд ойр байрлуулна уу. Нүүр жижиг эсвэл олон нүүр илэрсэн байж болно."
             return
         }
         val good = when(poseIndex) {
