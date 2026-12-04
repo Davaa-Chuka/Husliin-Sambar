@@ -368,11 +368,11 @@ class MainActivity : Activity() {
         }
         list.addView(generate, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 12, 0, 10) })
         list.addView(TextView(this).apply {
-            text = "НУУЦЛАЛ, ТӨЛБӨР
+            text = """НУУЦЛАЛ, ТӨЛБӨР
 • OpenAI API тусдаа төлбөртэй; ChatGPT Go багцад багтдаггүй.
 • Access token аппд хадгалагдахгүй, зөвхөн энэ хүсэлтэд ашиглагдана.
 • Нүүрний зураг ашиглахдаа тухайн хүний зөвшөөрлийг авна.
-• Энэ эхний хувилбар текстээс зураг үүсгэнэ. Сонгосон хүний нүүрийг тусгайлан солих workflow дараагийн шатанд хийгдэнэ."
+• Энэ эхний хувилбар текстээс зураг үүсгэнэ. Сонгосон хүний нүүрийг тусгайлан солих workflow дараагийн шатанд хийгдэнэ."""
             textSize = 12f; setTextColor(muted); setPadding(10, 12, 10, 18); background = panelBackground(14f)
         })
     }
