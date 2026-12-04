@@ -527,6 +527,22 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun readImageBytesLimited(input: java.io.InputStream, maxBytes: Int = 8 * 1024 * 1024): ByteArray {
+        input.use { stream ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= maxBytes) { "Зургийн хэмжээ 8 MB-аас хэтэрсэн байна." }
+                output.write(buffer, 0, count)
+            }
+            return output.toByteArray()
+        }
+    }
+
     private fun generateFaceEditedImage(server: String, accessToken: String, description: String, wishId: Long, baseUri: android.net.Uri, selectedPeople: List<Int>, status: TextView, button: Button) {
         Thread {
             var message = "Зураг засаж чадсангүй."
@@ -543,7 +559,7 @@ class MainActivity : Activity() {
                 connection.setRequestProperty("Accept", "application/json")
                 try {
                     val refs = mutableListOf<Triple<String, String, ByteArray>>()
-                    val baseBytes = contentResolver.openInputStream(baseUri)?.use { it.readBytes() } ?: throw IllegalStateException("Эх зургийг уншиж чадсангүй.")
+                    val baseBytes = contentResolver.openInputStream(baseUri)?.let { readImageBytesLimited(it) } ?: throw IllegalStateException("Эх зургийг уншиж чадсангүй.")
                     val baseMime = contentResolver.getType(baseUri)?.takeIf { it in listOf("image/png", "image/jpeg", "image/webp") } ?: "image/jpeg"
                     refs.add(Triple("base-image.jpg", baseMime, baseBytes))
                     val profile1 = try { JSONArray(prefs.getString("face_profile_photos", "[]")) } catch (_: Exception) { JSONArray() }
@@ -552,7 +568,7 @@ class MainActivity : Activity() {
                             1 -> for (i in 0 until profile1.length()) {
                                 val path = profile1.optString(i)
                                 if (path.isNotBlank()) {
-                                    val bytes = java.io.File(path).takeIf { it.exists() }?.readBytes() ?: continue
+                                    val bytes = java.io.File(path).takeIf { it.exists() }?.inputStream()?.let { readImageBytesLimited(it) } ?: continue
                                     refs.add(Triple("person1-angle-${i+1}.jpg", "image/jpeg", bytes))
                                 }
                             }
@@ -560,7 +576,7 @@ class MainActivity : Activity() {
                                 val key = if (person == 2) "face_profile_person2_uri" else "face_profile_person3_uri"
                                 getGalleryFaceProfileUris(key).forEachIndexed { index, value ->
                                     val uri = android.net.Uri.parse(value)
-                                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@forEachIndexed
+                                    val bytes = contentResolver.openInputStream(uri)?.let { readImageBytesLimited(it) } ?: return@forEachIndexed
                                     val mime = contentResolver.getType(uri)?.takeIf { it in listOf("image/png", "image/jpeg", "image/webp") } ?: "image/jpeg"
                                     refs.add(Triple("person${person}-angle-${index+1}.jpg", mime, bytes))
                                 }
