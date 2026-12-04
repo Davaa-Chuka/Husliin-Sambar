@@ -332,6 +332,42 @@ class MainActivity : Activity() {
         }
         list.addView(TextView(this).apply { text = "Серверийн хаяг"; setTextColor(green); setPadding(8, 8, 8, 4) })
         list.addView(endpoint)
+        val connectionStatus = TextView(this).apply {
+            text = "Серверийн холболтыг шалгаагүй байна."
+            textSize = 13f; setTextColor(muted); setPadding(8, 6, 8, 4)
+        }
+        list.addView(Button(this).apply {
+            text = "Серверийн холболт шалгах"
+            styleDarkButton(this)
+            setOnClickListener {
+                val server = endpoint.text.toString().trim().trimEnd('/')
+                if (!server.startsWith("https://")) {
+                    connectionStatus.text = "HTTPS серверийн бүтэн хаяг оруулна уу."
+                    return@setOnClickListener
+                }
+                isEnabled = false
+                connectionStatus.text = "Холболт шалгаж байна…"
+                Thread {
+                    var result = "Сервертэй холбогдож чадсангүй."
+                    try {
+                        val connection = URL(server + "/health").openConnection() as HttpURLConnection
+                        connection.requestMethod = "GET"
+                        connection.connectTimeout = 10000
+                        connection.readTimeout = 10000
+                        try {
+                            val code = connection.responseCode
+                            val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                            val json = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
+                            result = if (code in 200..299 && json.optBoolean("ok")) "✓ Сервер хэвийн ажиллаж байна. AI зурагны үйлчилгээний тохиргоог дараа нь шалгана." else "Сервер хариу өгсөн ч хэвийн төлөв батлагдсангүй (HTTP $code)."
+                        } finally { connection.disconnect() }
+                    } catch (error: Exception) {
+                        result = "Холболтын алдаа: " + (error.message ?: "Сервер олдсонгүй.")
+                    }
+                    runOnUiThread { connectionStatus.text = result; this@apply.isEnabled = true }
+                }.start()
+            }
+        })
+        list.addView(connectionStatus)
         val token = EditText(this).apply {
             hint = "Серверийн түр access token"
             setSingleLine(true); setTextColor(green); setHintTextColor(muted); setPadding(12, 10, 12, 10); background = panelBackground(12f)
