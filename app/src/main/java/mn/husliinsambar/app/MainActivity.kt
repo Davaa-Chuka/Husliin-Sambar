@@ -360,6 +360,34 @@ class MainActivity : Activity() {
             text = if (savedUri.isNullOrBlank()) "Одоогоор зураг нэмээгүй." else "✓ Нүүрний зураг бүртгэгдсэн."
             textSize = 14f; setTextColor(if (savedUri.isNullOrBlank()) muted else green); setPadding(8,4,8,6)
         })
+        if (!savedUri.isNullOrBlank()) {
+            try {
+                val bitmap = contentResolver.openInputStream(android.net.Uri.parse(savedUri))?.use {
+                    android.graphics.BitmapFactory.decodeStream(it)
+                }
+                if (bitmap != null) {
+                    list.addView(ImageView(this).apply {
+                        setImageBitmap(bitmap)
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        contentDescription = "$person-р хүний нүүрний лавлах зураг"
+                        background = panelBackground(12f)
+                        setPadding(4, 4, 4, 4)
+                    }, LinearLayout.LayoutParams(112, 112).apply {
+                        setMargins(8, 2, 8, 10)
+                    })
+                } else {
+                    list.addView(TextView(this).apply {
+                        text = "Зургийг уншиж чадсангүй. Дахин сонгоно уу."
+                        setTextColor(0xFFFFB4A9.toInt()); setPadding(8, 2, 8, 8)
+                    })
+                }
+            } catch (_: Exception) {
+                list.addView(TextView(this).apply {
+                    text = "Зурагт хандах эрх хүчингүй болсон байна. Зургаа дахин сонгоно уу."
+                    setTextColor(0xFFFFB4A9.toInt()); setPadding(8, 2, 8, 8)
+                })
+            }
+        }
         list.addView(Button(this).apply {
             text = if (savedUri.isNullOrBlank()) "Галерейгаас $person-р хүний зургийг сонгох" else "$person-р хүний зургийг солих"
             setOnClickListener {
