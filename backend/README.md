@@ -29,3 +29,13 @@ npm start
 
 ## Deploy
 Hosting provider дээр Root Directory-г `backend`, Build Command-г `npm install`, Start Command-г `npm start` гэж тохируул. Дараа нь дээрх нууц утгуудыг provider-ийн secret settings-д оруул. Одоогоор серверийг автоматаар deploy хийгээгүй.
+
+
+## Render дээр байрлуулах
+1. GitHub repository-г Render-д холбоно.
+2. Blueprint сонгож repository root дахь `render.yaml`-г ашиглана (эсвэл Web Service үүсгээд Root Directory-г `backend` болгоно).
+3. Render-ийн Environment хэсэгт `OPENAI_API_KEY` болон хамгийн багадаа 32 тэмдэгттэй санамсаргүй `APP_ACCESS_TOKEN` утгыг Secret байдлаар оруулна.
+4. Deploy дууссаны дараа `https://<service-name>.onrender.com/health` хаяг `ok: true` буцааж байгааг шалгана.
+5. Android аппын AI зураг хэсэгт HTTPS service URL болон access token-ийг оруулна.
+
+Render-ийн үнэгүй үйлчилгээ сул үед унтдаг тул эхний хүсэлт удаан эхэлж болно. Үүсгэсэн зураг бүр OpenAI API-ийн тусдаа төлбөр үүсгэнэ. Нууц түлхүүрийг GitHub эсвэл APK-д бүү хадгал.

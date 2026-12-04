@@ -399,7 +399,7 @@ class MainActivity : Activity() {
                     if (code !in 200..299) throw IllegalStateException(response.optString("error").ifBlank { "Серверийн алдаа (" + code + ")." })
                     val encoded = response.optString("image_base64")
                     if (encoded.isBlank()) throw IllegalStateException("Сервер зураг буцаасангүй.")
-                    val bytes = Base64.getDecoder().decode(encoded)
+                    val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
                     val values = android.content.ContentValues().apply {
                         put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "HusliinSambar_AI_" + System.currentTimeMillis() + ".png")
                         put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")

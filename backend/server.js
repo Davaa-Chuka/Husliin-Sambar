@@ -15,7 +15,7 @@ app.disable("x-powered-by");
 app.use(helmet());
 app.use(cors({ origin: process.env.ALLOWED_ORIGIN || false }));
 app.use(express.json({ limit: "1mb" }));
-app.use(rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: "draft-7", legacyHeaders: false }));
+app.set("trust proxy", 1);\napp.use(rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: "draft-7", legacyHeaders: false }));
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -23,7 +23,7 @@ const upload = multer({
 });
 
 function requireConfig(req, res, next) {
-  if (!apiKey || !appToken) return res.status(503).json({ error: "Image service is not configured." });
+  if (!apiKey || !appToken) return res.status(503).json({ error: "Image service is not configured. Set OPENAI_API_KEY and an APP_ACCESS_TOKEN of at least 32 characters." });
   if (req.get("authorization") !== `Bearer ${appToken}`) return res.status(401).json({ error: "Unauthorized." });
   next();
 }
