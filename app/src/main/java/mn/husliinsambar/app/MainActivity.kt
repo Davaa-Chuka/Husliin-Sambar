@@ -24,6 +24,8 @@ class MainActivity : Activity() {
     private var editingImageUris = mutableListOf<String>()
     private var imageStatusView: TextView? = null
     private val imagePickerRequest = 4102
+    private val faceProfilePerson2Request = 5202
+    private val faceProfilePerson3Request = 5203
     private val readLessons get() = prefs.getStringSet("read_lessons", emptySet()) ?: emptySet()
     private val lessons = listOf(
         "Тодорхой хүсэл бичих" to "Хүсэл гэдэг ерөнхий мөрөөдөл биш, өөрт тань утга учиртай тодорхой зорилго юм. Юуг хүсэж байгаагаа нэг өгүүлбэрээр, эерэг бөгөөд ойлгомжтой бич. Өөрийн хянаж чадах зүйлд төвлөр.",
@@ -321,36 +323,63 @@ class MainActivity : Activity() {
             textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(8,20,8,12)
         })
         list.addView(TextView(this).apply {
-            text = "Нүүрний лавлахыг зураг сонгож оруулахгүй. Камер нээж, апп таныг алхам бүрээр чиглүүлэн нүүрний өнцөг болон кадрын чанарыг шалгана."
+            text = "Нүүрний лавлахыг бүртгэхдээ зөвхөн өөрийнхөө зургийг ашиглана. Өөр хүний зураг нэмэх бол тухайн хүний зөвшөөрлийг заавал авна уу."
             textSize = 14f; setTextColor(muted); setPadding(8,4,8,14)
         })
         list.addView(TextView(this).apply {
-            text = "Бүртгэсэн өнцөг: ${saved.length()}/5"
-            textSize = 18f; typeface = Typeface.DEFAULT_BOLD; setTextColor(green); setPadding(8,8,8,8)
-        })
-        list.addView(Button(this).apply {
-            text = if (saved.length() == 5) "Нүүрний лавлахыг шинэчлэх" else "Камераар нүүрээ бүртгүүлэх"
-            setOnClickListener { startActivity(Intent(this@MainActivity, FaceProfileActivity::class.java)) }
-        })
-        list.addView(Button(this).apply {
-            text = "Нүүрний лавлахыг устгах"
-            isEnabled = saved.length() > 0
-            setOnClickListener {
-                AlertDialog.Builder(this@MainActivity).setTitle("Нүүрний лавлах устгах")
-                    .setMessage("Төхөөрөмж дээр хадгалсан нүүрний лавлах зургуудыг устгах уу?")
-                    .setNegativeButton("Болих", null).setPositiveButton("Устгах") { _, _ ->
-                        for (i in 0 until saved.length()) {
-                            try { java.io.File(saved.optString(i)).delete() } catch (_: Exception) {}
-                        }
-                        prefs.edit().remove("face_profile_photos").apply()
-                        renderProfile()
-                    }.show()
-            }
+            text = "1-р хүн • Миний нүүр"
+            textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setTextColor(green); setPadding(8,8,8,4)
         })
         list.addView(TextView(this).apply {
-            text = "НУУЦЛАЛ\nНүүрний лавлах зураг зөвхөн энэ төхөөрөмжийн аппын хувийн хадгалалтад үлдэнэ. Таны зөвшөөрөлгүйгээр камер асахгүй. Энэ бүртгэл нь утасны Face Unlock биш; AI зурагт таны дүрийг лавлахад зориулагдана."
+            text = "Камераар бүртгэсэн өнцөг: ${saved.length()}/5"
+            textSize = 14f; setTextColor(muted); setPadding(8,4,8,8)
+        })
+        list.addView(Button(this).apply {
+            text = if (saved.length() == 5) "Миний нүүрний лавлахыг шинэчлэх" else "Камераар нүүрээ бүртгүүлэх"
+            setOnClickListener { startActivity(Intent(this@MainActivity, FaceProfileActivity::class.java)) }
+        })
+        list.addView(TextView(this).apply {
+            text = "2-р хүн • Нэмэлт нүүрний лавлах"
+            textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setTextColor(green); setPadding(8,18,8,4)
+        })
+        addGalleryFaceProfileButton(2, "face_profile_person2_uri")
+        list.addView(TextView(this).apply {
+            text = "3-р хүн • Нэмэлт нүүрний лавлах"
+            textSize = 17f; typeface = Typeface.DEFAULT_BOLD; setTextColor(green); setPadding(8,18,8,4)
+        })
+        addGalleryFaceProfileButton(3, "face_profile_person3_uri")
+        list.addView(TextView(this).apply {
+            text = "НУУЦЛАЛ\nНүүрний лавлах зураг зөвхөн энэ төхөөрөмжийн аппын хувийн тохиргоонд хадгалагдана. Нэмэх хүний зөвшөөрлийг авна уу. Энэ бүртгэл нь утасны Face Unlock биш. Одоогоор эдгээр нь ирээдүйн AI зураг үүсгэх/засах холболтын лавлах материал бөгөөд нүүр солих AI үйлчилгээ хараахан холбогдоогүй."
             textSize = 13f; setTextColor(muted); setPadding(8,18,8,8)
         })
+    }
+
+    private fun addGalleryFaceProfileButton(person: Int, preferenceKey: String) {
+        val savedUri = prefs.getString(preferenceKey, null)
+        list.addView(TextView(this).apply {
+            text = if (savedUri.isNullOrBlank()) "Одоогоор зураг нэмээгүй." else "✓ Нүүрний зураг бүртгэгдсэн."
+            textSize = 14f; setTextColor(if (savedUri.isNullOrBlank()) muted else green); setPadding(8,4,8,6)
+        })
+        list.addView(Button(this).apply {
+            text = if (savedUri.isNullOrBlank()) "Галерейгаас $person-р хүний зургийг сонгох" else "$person-р хүний зургийг солих"
+            setOnClickListener {
+                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                }
+                startActivityForResult(picker, if (person == 2) faceProfilePerson2Request else faceProfilePerson3Request)
+            }
+        })
+        if (!savedUri.isNullOrBlank()) {
+            list.addView(Button(this).apply {
+                text = "$person-р хүний зургийг устгах"
+                styleDarkButton(this)
+                setOnClickListener {
+                    prefs.edit().remove(preferenceKey).apply()
+                    renderProfile()
+                }
+            })
+        }
     }
 
 
@@ -595,6 +624,19 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
+        if (requestCode == faceProfilePerson2Request || requestCode == faceProfilePerson3Request) {
+            val uri = data.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val key = if (requestCode == faceProfilePerson2Request) "face_profile_person2_uri" else "face_profile_person3_uri"
+                prefs.edit().putString(key, uri.toString()).apply()
+                Toast.makeText(this, "Нүүрний лавлах зураг хадгалагдлаа.", Toast.LENGTH_SHORT).show()
+                renderProfile()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Зургийн зөвшөөрөл хадгалж чадсангүй: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (requestCode == backupExportRequest) {
             try {
                 contentResolver.openOutputStream(data.data!!)?.use { output ->
