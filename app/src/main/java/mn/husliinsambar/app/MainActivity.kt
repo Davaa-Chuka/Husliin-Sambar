@@ -731,24 +731,50 @@ class MainActivity : Activity() {
                     .show()
             }
         })
-        if (w.imageUris.isNotEmpty()) panel.addView(ImageView(this).apply { setImageURI(android.net.Uri.parse(w.imageUris.first())); scaleType = ImageView.ScaleType.CENTER_CROP }, LinearLayout.LayoutParams(-1,170).apply { setMargins(0,8,0,8) })
-        panel.addView(TextView(this).apply { text = w.title; textSize = 19f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFFFFE7A0.toInt()); setPadding(0,6,0,6) })
-        panel.addView(TextView(this).apply { text = w.feeling.ifBlank { w.goal }; textSize = 14f; setTextColor(0xFFE9E4FF.toInt()) })
-        panel.addView(Button(this).apply { text = "Хүслээ засах"; styleDarkButton(this); setOnClickListener { editWish(w) } })
-        list.addView(panel, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,8,0,10) })
-        val plan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14,14,14,14); background = panelBackground(18f) }
-        plan.addView(TextView(this).apply { text = "◎  ҮЙЛДЛИЙН ТӨЛӨВЛӨГӨӨ                         " + pct + "%"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold) })
-        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = pct }
-        plan.addView(bar, LinearLayout.LayoutParams(-1,12).apply { setMargins(0,8,0,8) })
-        steps.forEachIndexed { i, step ->
-            val cb = CheckBox(this).apply { text = (i + 1).toString() + ".  " + step; textSize = 13f; setTextColor(0xFFE9E4FF.toInt()); isChecked = done.contains(i); setOnCheckedChangeListener { _, checked -> toggleActionStep(w.id,i,checked) } }
-            plan.addView(cb)
+        panel.addView(TextView(this).apply { text = w.title; textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFFFFE7A0.toInt()); setPadding(0,8,0,8) })
+        panel.addView(TextView(this).apply { text = w.feeling.ifBlank { w.goal }; textSize = 15f; setTextColor(0xFFE9E4FF.toInt()); setPadding(0,0,0,8) })
+        if (w.imageUris.isNotEmpty()) {
+            val gallery = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            w.imageUris.take(2).forEach { uri ->
+                gallery.addView(ImageView(this).apply {
+                    setImageURI(android.net.Uri.parse(uri))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    adjustViewBounds = true
+                    background = panelBackground(12f)
+                }, LinearLayout.LayoutParams(0,190,1f).apply { setMargins(3,4,3,8) })
+            }
+            panel.addView(gallery)
+            panel.addView(TextView(this).apply { text = "Зураг " + w.imageUris.size + "/5"; textSize = 11f; setTextColor(muted); gravity = Gravity.END })
         }
-        plan.addView(Button(this).apply { text = "Алхмуудаа өөрчлөх"; styleDarkButton(this); setOnClickListener { editActionSteps(w) } })
-        list.addView(plan, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,0,0,10) })
+        val wishButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        wishButtons.addView(Button(this).apply { text = "Хүслээ засах"; styleDarkButton(this); setOnClickListener { editWish(w) } }, LinearLayout.LayoutParams(0,54,1f).apply { setMargins(0,4,4,0) })
+        wishButtons.addView(Button(this).apply { text = "Үйлдэл • " + pct + "%"; styleDarkButton(this); setOnClickListener { showActionPlanDialog(w) } }, LinearLayout.LayoutParams(0,54,1f).apply { setMargins(4,4,0,0) })
+        panel.addView(wishButtons)
+        list.addView(panel, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,8,0,10) })
         val next = steps.indices.firstOrNull { !done.contains(it) }
         val advice = TextView(this).apply { text = "✦  ӨНӨӨДРИЙН ЖИЖИГ АЛХАМ\n\n" + (w.nextAction.ifBlank { next?.let { steps[it] } ?: "Амжилтаа тэмдэглээрэй." }); textSize = 15f; setTextColor(gold); setPadding(16,16,16,16); background = panelBackground(18f) }
         list.addView(advice, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,0,0,12) })
+    }
+
+    private fun showActionPlanDialog(w: Wish) {
+        val steps = suggestedActionSteps(w)
+        val done = w.completedSteps.filter { it in steps.indices }.toSet()
+        val pct = WishProgress.percent(steps.size, w.completedSteps)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18,10,18,8) }
+        content.addView(TextView(this).apply { text = "ҮЙЛДЛИЙН ТӨЛӨВЛӨГӨӨ  •  " + pct + "%"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold) })
+        content.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = pct }, LinearLayout.LayoutParams(-1,12).apply { setMargins(0,10,0,12) })
+        steps.forEachIndexed { i, step ->
+            content.addView(CheckBox(this).apply {
+                text = (i + 1).toString() + ".  " + step
+                textSize = 14f
+                setTextColor(0xFFE9E4FF.toInt())
+                isChecked = done.contains(i)
+                setOnCheckedChangeListener { _, checked -> toggleActionStep(w.id,i,checked) }
+            })
+        }
+        AlertDialog.Builder(this).setTitle(w.title).setView(ScrollView(this).apply { addView(content) })
+            .setNeutralButton("Алхмуудаа өөрчлөх") { _, _ -> editActionSteps(w) }
+            .setPositiveButton("Хаах", null).show()
     }
 
     private fun renderList() {
