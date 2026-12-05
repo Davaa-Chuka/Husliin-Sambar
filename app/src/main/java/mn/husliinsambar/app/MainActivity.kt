@@ -810,7 +810,7 @@ class MainActivity : Activity() {
         listOf("☑  Үйлдлийн төлөвлөгөө","▥  Ахицын тэмдэглэл","♡  Талархлын үг","▧  Зураг (${w.imageUris.size}/5)").forEachIndexed { index,label ->
             subTabs.addView(Button(this).apply {
                 text=label; textSize=10f
-                if(index==0) styleGoldButton(this) else styleAccentButton(this,listOf(0xFF1D4C73,0xFF49336F,0xFF703D66)[(index-1).coerceIn(0,2)])
+                if(index==0) styleGoldButton(this) else styleAccentButton(this,listOf(0xFF1D4C73.toInt(),0xFF49336F.toInt(),0xFF703D66.toInt())[(index-1).coerceIn(0,2)])
                 setOnClickListener {
                     when(index) {
                         0 -> showActionPlanDialog(w)
