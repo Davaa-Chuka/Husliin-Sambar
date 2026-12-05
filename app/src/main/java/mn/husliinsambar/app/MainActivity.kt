@@ -22,6 +22,8 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("wishboard", MODE_PRIVATE) }
     private lateinit var list: LinearLayout
     private lateinit var search: EditText
+    private lateinit var primaryActionsRow: LinearLayout
+    private lateinit var backupRow: LinearLayout
     private var tab = 0
     private var filter = "Бүгд"
     private var declarationDraft = ""
@@ -272,15 +274,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        listOf("⌂  Нүүр", "♡  Хүслүүд", "☑  Төлөвлөгөө", "▥  Ахиц", "▤  Хичээл", "✧  AI зөвлөх", "◷  Сэрүүлэг", "⚙  Тохиргоо").forEachIndexed { i, label ->
-            val targetTab = when (i) { 0, 1 -> 0; 2, 3 -> 1; 4 -> 2; 5 -> 5; 7 -> 4; else -> -1 }
+        listOf("⌂  Нүүр", "♡  Хүслүүд", "☑  Төлөвлөгөө", "▥  Ахиц", "▤  Хичээл", "✧  AI зөвлөх").forEachIndexed { i, label ->
+            val targetTab = when (i) { 0 -> 0; 1 -> 0; 2 -> 1; 3 -> 3; 4 -> 2; else -> 5 }
             val b = Button(this).apply {
-                text = if (i == 5) "✧  AI зөвлөх • удахгүй" else label
+                text = label
                 styleDarkButton(this)
-                if ((i == 0 && tab == 0) || (i == 2 && tab == 1) || (i == 4 && tab == 2) || (i == 5 && tab == 5) || (i == 7 && tab == 4)) styleGoldButton(this)
-                setOnClickListener {
-                    if (i == 6) chooseAlarm() else { tab = targetTab; render() }
-                }
+                if ((i == 0 && tab == 0) || (i == 2 && tab == 1) || (i == 3 && tab == 3) || (i == 4 && tab == 2) || (i == 5 && tab == 5)) styleGoldButton(this)
+                setOnClickListener { tab = targetTab; render() }
             }
             tabs.addView(b, LinearLayout.LayoutParams(-2, 54).apply { setMargins(3, 2, 3, 8) })
         }
@@ -298,7 +298,8 @@ class MainActivity : Activity() {
         }
         root.addView(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 2, 0, 8) })
 
-        val primaryActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        primaryActionsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val primaryActions = primaryActionsRow
         val add = Button(this).apply {
             text = "+  Хүсэл нэмэх"
             styleGoldButton(this)
@@ -313,7 +314,8 @@ class MainActivity : Activity() {
         primaryActions.addView(alarm, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(4, 2, 2, 6) })
         root.addView(primaryActions)
 
-        val backup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        backupRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val backup = backupRow
         backup.addView(Button(this).apply {
             text = "Нөөцлөх"
             styleDarkButton(this)
@@ -335,7 +337,9 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        search.visibility = if (tab == 2 || tab == 3 || tab == 4 || tab == 5) android.view.View.GONE else android.view.View.VISIBLE
+        search.visibility = if (tab == 0 || tab == 2 || tab == 3 || tab == 4 || tab == 5) View.GONE else View.VISIBLE
+        primaryActionsRow.visibility = if (tab == 0) View.GONE else View.VISIBLE
+        backupRow.visibility = if (tab == 0) View.GONE else View.VISIBLE
         renderList()
     }
 
