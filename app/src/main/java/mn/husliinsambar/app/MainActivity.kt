@@ -759,6 +759,129 @@ class MainActivity : Activity() {
         }
     }
 
+    // Desktop нүүр: Mobile-ийн урт босоо дэлгэцийг дахин ашиглахгүй,
+    // мэдээллийг хоёр баганатай компьютерын dashboard хэлбэрээр зурна.
+    private fun renderDesktopHome() {
+        val wishes = load()
+        val w = wishes.firstOrNull { it.id == prefs.getLong("featured_wish_id", wishes.firstOrNull()?.id ?: -1L) }
+            ?: wishes.firstOrNull()
+        fun panel(title: String, accent: Int = 0xFFFFD36A.toInt()): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(10, 9, 10, 9)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(0xFF171A35.toInt(), 0xFF0B1028.toInt())
+                ).apply { cornerRadius = 16f; setStroke(1, accent) }
+                addView(TextView(this@MainActivity).apply {
+                    text = title
+                    textSize = 13f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(accent)
+                    setPadding(0, 0, 0, 7)
+                })
+            }
+        }
+        fun row(left: View, right: View) {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+            r.addView(left, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, 4, 7) })
+            r.addView(right, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(4, 0, 0, 7) })
+            list.addView(r, LinearLayout.LayoutParams(-1, -2))
+        }
+        if (w == null) {
+            val welcome = panel("✦  ТАВТАЙ МОРИЛНО УУ!")
+            welcome.addView(TextView(this).apply {
+                text = "Мөрөөдлөө зураг, зорилго, үйлдэлтэйгээ хамт бүтээж эхлээрэй."
+                textSize = 13f; setTextColor(green)
+            })
+            welcome.addView(Button(this).apply {
+                text = "＋ Хүслээ нэмэх"; styleGoldButton(this); setOnClickListener { editWish(null) }
+            })
+            list.addView(welcome)
+            return
+        }
+        val steps = suggestedActionSteps(w)
+        val done = w.completedSteps.filter { it in steps.indices }.toSet()
+        val pct = WishProgress.percent(steps.size, w.completedSteps)
+
+        val featured = panel("✦  ОНЦЛОХ ХҮСЭЛ")
+        val imageAndText = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val photo = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(0xFF22213E.toInt())
+            if (w.imageUris.isNotEmpty()) setImageURI(android.net.Uri.parse(w.imageUris.first()))
+            else setImageResource(android.R.drawable.ic_menu_gallery)
+            setOnClickListener { if (w.imageUris.isNotEmpty()) showWishPhoto(w.imageUris.first(), w.title) else editWish(w) }
+        }
+        imageAndText.addView(photo, LinearLayout.LayoutParams(0, 112, 1f).apply { setMargins(0, 0, 8, 0) })
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        details.addView(TextView(this).apply {
+            text = w.title; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFFFFF2D0.toInt())
+        })
+        details.addView(TextView(this).apply {
+            text = w.feeling.ifBlank { "Зорилгодоо өдөр бүр нэг алхмаар ойртоорой." }
+            textSize = 11f; setTextColor(muted); setPadding(0, 5, 0, 5)
+        })
+        details.addView(TextView(this).apply {
+            text = "АХИЦ  $pct%"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold)
+        })
+        details.addView(Button(this).apply {
+            text = "✎ Засах"; styleDarkButton(this); setOnClickListener { editWish(w) }
+        })
+        imageAndText.addView(details, LinearLayout.LayoutParams(0, -2, 1.35f))
+        featured.addView(imageAndText)
+        featured.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = pct
+            progressTintList = android.content.res.ColorStateList.valueOf(gold)
+        }, LinearLayout.LayoutParams(-1, 8).apply { setMargins(0, 7, 0, 0) })
+
+        val plan = panel("◎  ҮЙЛДЛИЙН ТӨЛӨВЛӨГӨӨ")
+        plan.addView(TextView(this).apply {
+            text = "$pct%  •  ${done.size}/${steps.size} алхам биелсэн"
+            textSize = 12f; setTextColor(green)
+        })
+        steps.take(5).forEachIndexed { i, step ->
+            plan.addView(TextView(this).apply {
+                text = "${if (i in done) "✓" else "○"}  ${i + 1}. $step"
+                textSize = 10f; setTextColor(if (i in done) 0xFF55D98A.toInt() else green)
+                setPadding(0, 4, 0, 4)
+            })
+        }
+        plan.addView(Button(this).apply {
+            text = "Бүх алхмыг удирдах"; styleGoldButton(this); setOnClickListener { showActionPlanDialog(w) }
+        })
+
+        row(featured, plan)
+
+        val ai = panel("🤖  AI ҮЙЛДЛИЙН ЗӨВЛӨХ", 0xFFB45BDE.toInt())
+        ai.addView(TextView(this).apply {
+            text = "• Зорилгоо жижиг алхамд хуваах\n• Сар бүр ахицаа үнэлэх\n• Боломжит дараагийн үйлдлээ сонгох"
+            textSize = 11f; setTextColor(green)
+        })
+        ai.addView(Button(this).apply {
+            text = "AI зөвлөх нээх"; styleDarkButton(this); setOnClickListener { tab = 5; render() }
+        })
+
+        val today = panel("▦  ӨНӨӨДРИЙН ҮЙЛДЭЛ")
+        val tasks = listOf(w.nextAction.ifBlank { steps.firstOrNull() ?: "Нэг жижиг алхам хийх" }, "Хийсэн ахицаа тэмдэглэх")
+        tasks.forEachIndexed { i, task ->
+            today.addView(CheckBox(this).apply {
+                text = task; textSize = 11f; setTextColor(green)
+                buttonTintList = android.content.res.ColorStateList.valueOf(gold)
+                isChecked = prefs.getBoolean("today_${w.id}_$i", false)
+                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("today_${w.id}_$i", checked).apply() }
+            })
+        }
+        row(ai, today)
+
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(Button(this).apply { text = "＋ Хүсэл нэмэх"; styleGoldButton(this); setOnClickListener { editWish(null) } },
+            LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, 3, 0) })
+        actions.addView(Button(this).apply { text = "◷ Сэрүүлэг"; styleDarkButton(this); setOnClickListener { scheduleFor(w.title, null) } },
+            LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(3, 0, 0, 0) })
+        list.addView(actions)
+    }
+
     private fun renderMobileHome() {
         val wishes = load()
         if (wishes.isEmpty()) {
@@ -975,6 +1098,10 @@ class MainActivity : Activity() {
         list.removeAllViews()
         if (tab == 4) { renderProfile(); return }
         if (tab == 5) { renderAiImageStudio(); return }
+        if (desktopMode && tab == 0) {
+            renderDesktopHome()
+            return
+        }
         val featuredWishId = if (tab == 0 && search.text.toString().isBlank()) load().firstOrNull()?.id else null
         if (tab == 0 && featuredWishId != null) renderMobileHome()
         if (tab == 3) {
