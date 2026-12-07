@@ -111,11 +111,19 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         desktopMode = prefs.getBoolean("desktop_mode", resources.configuration.screenWidthDp >= 720)
+        applyScreenOrientation()
         buildScreen()
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7301)
         }
+    }
+
+    private fun applyScreenOrientation() {
+        requestedOrientation = if (desktopMode)
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        else
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 
     private fun load(): MutableList<Wish> {
@@ -283,6 +291,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 desktopMode = !desktopMode
                 prefs.edit().putBoolean("desktop_mode", desktopMode).apply()
+                applyScreenOrientation()
                 buildScreen()
             }
         }, LinearLayout.LayoutParams(-1, dp(44)).apply { setMargins(0, dp(8), 0, dp(4)) })
