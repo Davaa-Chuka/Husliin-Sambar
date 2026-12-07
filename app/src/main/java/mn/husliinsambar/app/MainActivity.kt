@@ -275,7 +275,11 @@ class MainActivity : Activity() {
             setTextColor(muted)
             gravity = Gravity.CENTER
         })
-        brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
+        brand.addView(
+            brandText,
+            if (desktop) LinearLayout.LayoutParams(0, -2, 1f)
+            else LinearLayout.LayoutParams(-1, -2)
+        )
         brand.addView(Button(this).apply {
             text = if (desktop) "▣ MOBILE" else "▣ DESKTOP"
             styleGoldButton(this)
