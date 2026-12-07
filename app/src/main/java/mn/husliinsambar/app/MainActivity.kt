@@ -111,19 +111,12 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         desktopMode = prefs.getBoolean("desktop_mode", resources.configuration.screenWidthDp >= 720)
-        applyScreenOrientation()
+        // Desktop/Mobile нь зөвхөн UI байрлалын горим; дэлгэцийг хүчээр эргүүлэхгүй.
         buildScreen()
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7301)
         }
-    }
-
-    private fun applyScreenOrientation() {
-        requestedOrientation = if (desktopMode)
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        else
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 
     private fun load(): MutableList<Wish> {
@@ -290,7 +283,6 @@ class MainActivity : Activity() {
             setOnClickListener {
                 desktopMode = !desktopMode
                 prefs.edit().putBoolean("desktop_mode", desktopMode).apply()
-                applyScreenOrientation()
                 buildScreen()
             }
         }, LinearLayout.LayoutParams(if (desktop) dp(112) else -1, dp(if (desktop) 38 else 44)).apply { if (!desktop) setMargins(0, dp(8), 0, dp(4)) })
@@ -304,12 +296,16 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        listOf("⌂  Нүүр", "♡  Хүслүүд", "☑  Төлөвлөгөө", "▥  Ахиц", "▤  Хичээл", "✧  AI зөвлөх").forEachIndexed { i, label ->
+        val menuLabels = if (desktopMode)
+            listOf("⌂ Нүүр", "♡ Хүсэл", "☑ Төлөв", "▥ Ахиц", "▤ Хичээл", "✧ AI")
+        else
+            listOf("⌂  Нүүр", "♡  Хүслүүд", "☑  Төлөвлөгөө", "▥  Ахиц", "▤  Хичээл", "✧  AI зөвлөх")
+        menuLabels.forEachIndexed { i, label ->
             val targetTab = when (i) { 0 -> 0; 1 -> 0; 2 -> 1; 3 -> 3; 4 -> 2; else -> 5 }
             val b = Button(this).apply {
                 text = label
                 styleDarkButton(this)
-                textSize = if (desktop) 10f else 12f
+                textSize = if (desktop) 9f else 12f
                 if ((i == 0 && tab == 0) || (i == 2 && tab == 1) || (i == 3 && tab == 3) || (i == 4 && tab == 2) || (i == 5 && tab == 5)) styleGoldButton(this)
                 setOnClickListener { tab = targetTab; render() }
             }
