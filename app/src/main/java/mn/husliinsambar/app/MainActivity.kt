@@ -315,7 +315,7 @@ class MainActivity : Activity() {
             }
             tabs.addView(b, LinearLayout.LayoutParams(if (desktop) 0 else -2, dp(if (desktop) 42 else 54), if (desktop) 1f else 0f).apply { setMargins(dp(2), dp(1), dp(2), dp(4)) })
         }
-        tabScroll.addView(tabs)
+        tabScroll.addView(tabs, HorizontalScrollView.LayoutParams(-1, -2))
         addChrome(tabScroll, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(if (desktop) 2 else 6)) })
 
         search = EditText(this).apply {
