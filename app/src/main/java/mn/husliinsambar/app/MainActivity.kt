@@ -253,70 +253,70 @@ class MainActivity : Activity() {
         window.navigationBarColor = 0xFF080A1B.toInt()
         val desktop = desktopMode
         fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+        // Desktop: компьютерын dashboard шиг дээд навигацтай, бүх цэс нэг нүүрэнд харагдана.
         val root = LinearLayout(this).apply {
-            orientation = if (desktop) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            setBackgroundColor(cream)
-            setPadding(dp(10), dp(10), dp(10), dp(8))
-        }
-        val sidebar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = panelBackground(20f)
+            setBackgroundColor(cream)
+            setPadding(dp(if (desktop) 8 else 10), dp(if (desktop) 6 else 10), dp(if (desktop) 8 else 10), dp(6))
         }
         fun addChrome(view: View, params: LinearLayout.LayoutParams) {
-            (if (desktop) sidebar else root).addView(view, params)
+            root.addView(view, params)
         }
 
         val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(4, 8, 4, 12)
+            orientation = if (desktop) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(if (desktop) 1 else 6), dp(4), dp(if (desktop) 3 else 8))
         }
-        brand.addView(TextView(this).apply {
+        val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = if (desktop) Gravity.CENTER_VERTICAL else Gravity.CENTER }
+        brandText.addView(TextView(this).apply {
             text = "✺  ХҮСЛИЙН САМБАР"
-            textSize = 25f
+            textSize = if (desktop) 19f else 25f
             setTextColor(gold)
             typeface = Typeface.create("serif", Typeface.BOLD)
-            gravity = Gravity.CENTER
+            gravity = if (desktop) Gravity.START else Gravity.CENTER
         })
-        brand.addView(TextView(this).apply {
+        if (!desktop) brandText.addView(TextView(this).apply {
             text = "Мөрөөдлөө төлөвлө  •  Үйлдлээрээ бүтээ  •  Баярлалаа"
             textSize = 12f
             setTextColor(muted)
             gravity = Gravity.CENTER
         })
+        brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
         brand.addView(Button(this).apply {
-            text = if (desktop) "▣  MOBILE ГОРИМ" else "▣  DESKTOP ГОРИМ"
+            text = if (desktop) "▣ MOBILE" else "▣ DESKTOP"
             styleGoldButton(this)
+            textSize = if (desktop) 10f else 13f
             setOnClickListener {
                 desktopMode = !desktopMode
                 prefs.edit().putBoolean("desktop_mode", desktopMode).apply()
                 applyScreenOrientation()
                 buildScreen()
             }
-        }, LinearLayout.LayoutParams(-1, dp(44)).apply { setMargins(0, dp(8), 0, dp(4)) })
-        addChrome(brand, LinearLayout.LayoutParams(if (desktop) -1 else -1, -2))
+        }, LinearLayout.LayoutParams(if (desktop) dp(112) else -1, dp(if (desktop) 38 else 44)).apply { if (!desktop) setMargins(0, dp(8), 0, dp(4)) })
+        addChrome(brand, LinearLayout.LayoutParams(-1, -2))
 
         val tabScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
         }
         val tabs = LinearLayout(this).apply {
-            orientation = if (desktop) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-            gravity = if (desktop) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
         listOf("⌂  Нүүр", "♡  Хүслүүд", "☑  Төлөвлөгөө", "▥  Ахиц", "▤  Хичээл", "✧  AI зөвлөх").forEachIndexed { i, label ->
             val targetTab = when (i) { 0 -> 0; 1 -> 0; 2 -> 1; 3 -> 3; 4 -> 2; else -> 5 }
             val b = Button(this).apply {
                 text = label
                 styleDarkButton(this)
+                textSize = if (desktop) 10f else 12f
                 if ((i == 0 && tab == 0) || (i == 2 && tab == 1) || (i == 3 && tab == 3) || (i == 4 && tab == 2) || (i == 5 && tab == 5)) styleGoldButton(this)
                 setOnClickListener { tab = targetTab; render() }
             }
-            tabs.addView(b, LinearLayout.LayoutParams(if (desktop) -1 else -2, dp(54)).apply { setMargins(dp(3), dp(2), dp(3), dp(8)) })
+            tabs.addView(b, LinearLayout.LayoutParams(if (desktop) 0 else -2, dp(if (desktop) 42 else 54), if (desktop) 1f else 0f).apply { setMargins(dp(2), dp(1), dp(2), dp(4)) })
         }
         tabScroll.addView(tabs)
-        addChrome(tabScroll, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(6)) })
+        addChrome(tabScroll, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(if (desktop) 2 else 6)) })
 
         search = EditText(this).apply {
             hint = "Хүслээ хайх…"
@@ -327,7 +327,7 @@ class MainActivity : Activity() {
             background = panelBackground(14f)
             addTextChangedListener(SimpleWatcher { renderList() })
         }
-        addChrome(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(2), 0, dp(8)) })
+        addChrome(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(2), 0, dp(if (desktop) 3 else 8)) })
 
         primaryActionsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val primaryActions = primaryActionsRow
@@ -362,12 +362,7 @@ class MainActivity : Activity() {
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { clipToPadding = false; setPadding(0, 2, 0, 12) }
         scroll.addView(list)
-        if (desktop) {
-            root.addView(sidebar, LinearLayout.LayoutParams(dp(270), -1))
-            root.addView(scroll, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(10), 0, 0, 0) })
-        } else {
-            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         render()
     }
