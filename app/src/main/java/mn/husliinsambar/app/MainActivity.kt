@@ -1427,6 +1427,89 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+
+    private fun openWishConversation(wishId: Long?, fields: Map<String, EditText>) {
+        val key = "wish_chat_" + (wishId?.toString() ?: "draft")
+        val history = try { org.json.JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
+        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 12, 20, 12) }
+        val server = EditText(this).apply { hint = "HTTPS серверийн хаяг"; setText(prefs.getString("wish_chat_server", "")); styleWishField(this) }
+        val token = EditText(this).apply { hint = "Серверийн access token"; inputType = 129; styleWishField(this) }
+        val transcript = TextView(this).apply { setTextColor(green); textSize = 15f }
+        val scroll = ScrollView(this).apply { addView(transcript) }
+        val input = EditText(this).apply { hint = "AI-д асуултаа бичнэ үү"; styleWishField(this) }
+        val send = Button(this).apply { text = "Илгээх"; styleGoldButton(this) }
+        fun refresh() {
+            transcript.text = (0 until history.length()).joinToString("\n\n") { i ->
+                val m = history.getJSONObject(i)
+                (if (m.optString("role") == "user") "Та: " else "AI: ") + m.optString("content")
+            }
+            scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        }
+        layout.addView(server); layout.addView(token)
+        layout.addView(scroll, LinearLayout.LayoutParams(-1, (220 * resources.displayMetrics.density).toInt()))
+        layout.addView(input); layout.addView(send)
+        val dialog = AlertDialog.Builder(this).setTitle("Хүслийн AI зөвлөх").setView(layout).setNegativeButton("Хаах", null).create()
+        refresh()
+        send.setOnClickListener {
+            val endpoint = server.text.toString().trim().trimEnd('/')
+            val secret = token.text.toString().trim()
+            val question = input.text.toString().trim()
+            if (!endpoint.startsWith("https://") || secret.isBlank() || question.isBlank()) {
+                Toast.makeText(this, "HTTPS хаяг, token, асуултаа оруулна уу.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            prefs.edit().putString("wish_chat_server", endpoint).apply()
+            val context = fields.entries.joinToString("\n") { it.key + ": " + it.value.text.toString() }
+            val outgoing = org.json.JSONArray()
+            for (i in maxOf(0, history.length() - 38) until history.length()) outgoing.put(history.getJSONObject(i))
+            outgoing.put(JSONObject().put("role", "user").put("content", ("Хүслийн одоогийн мэдээлэл:\n" + context + "\nАсуулт: " + question).take(12000)))
+            send.isEnabled = false
+            Thread {
+                try {
+                    val connection = URL(endpoint + "/v1/wishes/chat").openConnection() as HttpURLConnection
+                    val result = try {
+                        connection.requestMethod = "POST"
+                        connection.instanceFollowRedirects = false
+                        connection.connectTimeout = 20000
+                        connection.readTimeout = 75000
+                        connection.doOutput = true
+                        connection.setRequestProperty("Authorization", "Bearer " + secret)
+                        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                        connection.outputStream.use { it.write(JSONObject().put("messages", outgoing).toString().toByteArray(Charsets.UTF_8)) }
+                        if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP " + connection.responseCode)
+                        JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                    } finally { connection.disconnect() }
+                    val reply = result.getString("reply")
+                    runOnUiThread {
+                        history.put(JSONObject().put("role", "user").put("content", question.take(12000)))
+                        history.put(JSONObject().put("role", "assistant").put("content", reply.take(12000)))
+                        prefs.edit().putString(key, history.toString()).apply()
+                        if (dialog.isShowing) {
+                            input.setText(""); refresh(); send.isEnabled = true
+                            val proposal = result.optJSONObject("proposal")
+                            if (proposal != null) {
+                                val changes = fields.filterKeys { proposal.opt(it) is String }
+                                if (changes.isNotEmpty()) AlertDialog.Builder(this)
+                                    .setTitle("AI санал — зөвшөөрөх үү?")
+                                    .setMessage(changes.keys.joinToString("\n\n") { it + ": " + proposal.getString(it) })
+                                    .setNegativeButton("Хэвээр үлдээх", null)
+                                    .setPositiveButton("Засварын талбарт оруулах") { _, _ ->
+                                        changes.forEach { (k, v) -> v.setText(proposal.getString(k)) }
+                                    }.show()
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        send.isEnabled = true
+                        if (dialog.isShowing) Toast.makeText(this, "AI холболт амжилтгүй. Дахин оролдоно уу.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.start()
+        }
+        dialog.show()
+    }
+
     private fun editWish(old: Wish?) {
         val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(18,4,18,0) }
         val title=EditText(this).apply { hint="Хүслийн нэрээ бичээрэй…"; setText(old?.title ?: ""); styleWishField(this, 0xFFFFC857.toInt()) }
@@ -1468,6 +1551,14 @@ class MainActivity : Activity() {
             textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,14,0,4)
         })
         addWishSection(box, "✦", "CHATGPT ЗӨВЛӨХ", 0xFF7357C8.toInt())
+        box.addView(Button(this).apply {
+            text = "✦ Апп дотор AI-тай ярилцах"
+            styleAccentButton(this, 0xFF167F78.toInt())
+            setOnClickListener {
+                openWishConversation(old?.id, mapOf("title" to title, "goal" to goal, "timeline" to timeline, "plan" to plan, "nextAction" to nextAction, "feeling" to feeling))
+            }
+        })
+
         box.addView(Button(this).apply {
             text = "✦ ChatGPT-тэй хүслээ ярилцах"
             styleAccentButton(this, 0xFF7357C8.toInt())
