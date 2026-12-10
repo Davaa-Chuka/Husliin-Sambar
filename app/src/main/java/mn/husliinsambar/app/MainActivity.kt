@@ -1467,6 +1467,36 @@ class MainActivity : Activity() {
             text = "ЗУРАГ НЭМЭХ • НЭГ ХҮСЭЛД 1–5 ЗУРАГ"
             textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,14,0,4)
         })
+        addWishSection(box, "✦", "CHATGPT ЗӨВЛӨХ", 0xFF7357C8.toInt())
+        box.addView(Button(this).apply {
+            text = "✦ ChatGPT-тэй хүслээ ярилцах"
+            styleAccentButton(this, 0xFF7357C8.toInt())
+            setOnClickListener {
+                val prompt = "Миний хүсэл: " + title.text + "\nЗорилго: " + goal.text + "\nХугацаа: " + timeline.text + "\nТөлөвлөгөө: " + plan.text + "\nМэдрэмж: " + feeling.text + "\nДараагийн алхам: " + nextAction.text + "\nТалархал: " + gratitude.text + "\nНадаас тодруулах асуулт асууж, бодитой зорилго, алхмууд боловсруул. Зөвшөөрсний дараа title, timeline, feeling, goal, plan, nextAction, gratitude гэсэн текстэн түлхүүртэй JSON объект гарга."
+                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, prompt) }
+                startActivity(Intent.createChooser(send, "ChatGPT сонгоно уу"))
+            }
+        })
+        box.addView(Button(this).apply {
+            text = "↙ ChatGPT хариулт оруулах"
+            styleAccentButton(this, 0xFF167F78.toInt())
+            setOnClickListener {
+                val input = EditText(this@MainActivity).apply { hint = "JSON хариултаа хуулж оруулна"; minLines = 5; styleWishField(this) }
+                val dialog = AlertDialog.Builder(this@MainActivity).setTitle("Хариултыг шалгаж оруулах").setView(input).setNegativeButton("Болих", null).setPositiveButton("Оруулах", null).create()
+                dialog.show()
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    try {
+                        val raw = input.text.toString().trim()
+                        val json = org.json.JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
+                        val fields = mapOf("title" to title, "timeline" to timeline, "feeling" to feeling, "goal" to goal, "plan" to plan, "nextAction" to nextAction, "gratitude" to gratitude)
+                        require(fields.keys.any { json.opt(it) is String })
+                        fields.forEach { (key, field) -> if (json.opt(key) is String) field.setText(json.getString(key)) }
+                        dialog.dismiss()
+                        Toast.makeText(this@MainActivity, "Бичвэрээ шалгаад Хадгалах дарна уу.", Toast.LENGTH_LONG).show()
+                    } catch (_: Exception) { input.error = "JSON хариултаа бүтнээр нь оруулна уу." }
+                }
+            }
+        })
         box.addView(pickImages)
         box.addView(Button(this).apply {
             text = "－  Сонгосон зургаас хасах"
