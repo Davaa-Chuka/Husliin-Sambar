@@ -82,4 +82,34 @@ app.post("/v1/images/edit", requireConfig, upload.array("images", 16), async (re
   }
 });
 
+
+app.post("/v1/wishes/chat", requireConfig, async (req, res) => {
+  const messages = req.body?.messages;
+  if (!Array.isArray(messages) || messages.length < 1 || messages.length > 40 ||
+      messages.some(m => !m || !["user", "assistant"].includes(m.role) ||
+        typeof m.content !== "string" || !m.content.trim() || m.content.length > 12000) ||
+      messages[messages.length - 1].role !== "user") {
+    return res.status(400).json({ error: "Invalid conversation." });
+  }
+  try {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({
+        model: process.env.OPENAI_CHAT_MODEL || "gpt-4.1-mini",
+        messages: [{ role: "system", content: "Монгол хэлээр хүслийн самбарын зөвлөхөөр ажилла. Тодруулах асуулт асуу, бодитой зорилго, хугацаа, хэрэгжүүлэх алхам санал болго. Биелэлтийг батлан амлахгүй. Хэрэглэгч хүсвэл бичвэрийг боловсруул. JSON хэлбэрээр reply (string), proposal (null эсвэл title, goal, timeline, plan, nextAction, feeling, actionSteps талбар бүхий object) буцаа. Баталгаажуулах хүртэл өөрчлөлт хадгалагдаагүй гэж үз." }, ...messages.map(m => ({role:m.role,content:m.content}))],
+        response_format: { type: "json_object" }
+      })
+    });
+    if (!response.ok) return res.status(502).json({error:"AI service unavailable."});
+    const payload = await response.json();
+    const result = JSON.parse(payload.choices[0].message.content);
+    if (typeof result.reply !== "string") throw new Error("Invalid reply");
+    res.json({reply:result.reply, proposal:result.proposal || null});
+  } catch {
+    res.status(502).json({error:"AI conversation failed."});
+  }
+});
+
 app.listen(port, "0.0.0.0", () => console.log(`Husliin Sambar image API listening on ${port}`));
