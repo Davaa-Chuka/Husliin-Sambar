@@ -1575,13 +1575,26 @@ class MainActivity : Activity() {
                             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = true
                             val proposal = result.optJSONObject("proposal")
                             if (proposal != null) {
-                                val changes = fields.filterKeys { proposal.opt(it) is String }
+                                val changes = linkedMapOf<String, String>()
+                                fields.keys.filter { it != "actionSteps" }.forEach { k ->
+                                    val value = proposal.opt(k) as? String
+                                    if (!value.isNullOrBlank() && value != fields[k]?.text.toString()) changes[k] = value
+                                }
+                                val proposedSteps = proposal.optJSONArray("actionSteps")
+                                if (proposedSteps != null && proposedSteps.length() in 1..50 && fields.containsKey("actionSteps")) {
+                                    val items = (0 until proposedSteps.length()).map { proposedSteps.opt(it) as? String }
+                                    if (items.all { !it.isNullOrBlank() && it.length <= 1000 && !it.contains('\n') && !it.contains('\r') }) {
+                                        val text = items.filterNotNull().joinToString("\n")
+                                        if (text != fields["actionSteps"]?.text.toString()) changes["actionSteps"] = text
+                                    }
+                                }
+                                val labels = mapOf("title" to "Хүсэл", "goal" to "Зорилго", "timeline" to "Хугацаа", "plan" to "Төлөвлөгөө", "nextAction" to "Дараагийн үйлдэл", "feeling" to "Мэдрэмж", "actionSteps" to "Үйлдлийн алхмууд")
                                 if (changes.isNotEmpty()) AlertDialog.Builder(this)
                                     .setTitle("AI санал — зөвшөөрөх үү?")
-                                    .setMessage(changes.keys.joinToString("\n\n") { it + ": " + proposal.getString(it) })
+                                    .setMessage(changes.entries.joinToString("\n\n") { (k, v) -> (labels[k] ?: k) + ":\n" + v })
                                     .setNegativeButton("Хэвээр үлдээх", null)
                                     .setPositiveButton("Засварын талбарт оруулах") { _, _ ->
-                                        changes.forEach { (k, v) -> v.setText(proposal.getString(k)) }
+                                        changes.forEach { (k, v) -> fields[k]?.setText(v) }
                                     }.show()
                             }
                         }
@@ -1601,6 +1614,13 @@ class MainActivity : Activity() {
 
     private fun editWish(old: Wish?, startAi: Boolean = false) {
         val editingWishId = old?.id ?: System.currentTimeMillis()
+        val originalSteps = old?.let { suggestedActionSteps(it) } ?: emptyList()
+        val stepsEditor = EditText(this).apply {
+            hint = "Нэг мөрөнд нэг алхам"
+            minLines = 4
+            setText(originalSteps.joinToString("\n"))
+            styleWishField(this, 0xFF8AD6B3.toInt())
+        }
         val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(18,10,18,12) }
         val title=EditText(this).apply { hint="Хүслийн нэрээ бичээрэй…"; setText(old?.title ?: ""); styleWishField(this, 0xFFFFC857.toInt()) }
         val category=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Эрүүл мэнд","Гэр бүл","Санхүү","Ажил, бизнес","Аялал","Суралцах","Хувь хүний хөгжил","Бусад")); setSelection(listOf("Эрүүл мэнд","Гэр бүл","Санхүү","Ажил, бизнес","Аялал","Суралцах","Хувь хүний хөгжил","Бусад").indexOf(old?.category).coerceAtLeast(0)) }
@@ -1645,7 +1665,7 @@ class MainActivity : Activity() {
             text = "✦ Апп дотор AI-тай ярилцах"
             styleAccentButton(this, 0xFF167F78.toInt())
             setOnClickListener {
-                openWishConversation(editingWishId, mapOf("title" to title, "goal" to goal, "timeline" to timeline, "plan" to plan, "nextAction" to nextAction, "feeling" to feeling))
+                openWishConversation(editingWishId, mapOf("title" to title, "goal" to goal, "timeline" to timeline, "plan" to plan, "nextAction" to nextAction, "feeling" to feeling, "actionSteps" to stepsEditor))
             }
         })
 
@@ -1704,6 +1724,8 @@ class MainActivity : Activity() {
         box.addView(timeline); box.addView(feeling)
         addWishSection(box, "◎", "ЗОРИЛГО • ТӨЛӨВЛӨГӨӨ • АЛХАМ", 0xFF167F78.toInt())
         box.addView(goal); box.addView(plan); box.addView(nextAction)
+        addWishSection(box, "✓", "ҮЙЛДЛИЙН АЛХМУУД", 0xFF167F78.toInt())
+        box.addView(stepsEditor)
         addWishSection(box, "♡", "ТАЛАРХЛЫН ҮГ", 0xFFB46A42.toInt())
         box.addView(gratitude)
         val scroll = android.widget.ScrollView(this).apply {
@@ -1715,7 +1737,14 @@ class MainActivity : Activity() {
             val name=title.text.toString().trim()
             if(name.isNotEmpty()) {
                 val all=load()
-                val item=Wish(editingWishId,name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(5).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString(), gratitude.text.toString(), old?.actionSteps ?: emptyList(), old?.completedSteps ?: emptyList())
+                val editedSteps = stepsEditor.text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }
+                val changedSteps = editedSteps != originalSteps && editedSteps.isNotEmpty()
+                val completedTexts = originalSteps.indices.filter { it in (old?.completedSteps ?: emptyList()) }.map { originalSteps[it] }.toMutableList()
+                val completed = if (changedSteps) editedSteps.indices.filter { index ->
+                    val match = completedTexts.indexOf(editedSteps[index])
+                    if (match >= 0) { completedTexts.removeAt(match); true } else false
+                } else old?.completedSteps ?: emptyList()
+                val item=Wish(editingWishId,name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(5).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString(), gratitude.text.toString(), if (changedSteps) editedSteps else old?.actionSteps ?: emptyList(), completed)
                 if(old==null) all.add(item) else { val idx=all.indexOfFirst{it.id==old.id}; if(idx>=0) all[idx]=item }
                 save(all); renderList()
             }
@@ -1729,7 +1758,7 @@ class MainActivity : Activity() {
             editorDialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { styleDarkButton(it) }
         }
         editorDialog.show()
-        if (startAi) openWishConversation(editingWishId, mapOf("title" to title, "goal" to goal, "timeline" to timeline, "plan" to plan, "nextAction" to nextAction, "feeling" to feeling))
+        if (startAi) openWishConversation(editingWishId, mapOf("title" to title, "goal" to goal, "timeline" to timeline, "plan" to plan, "nextAction" to nextAction, "feeling" to feeling, "actionSteps" to stepsEditor))
         editorDialog.window?.setBackgroundDrawable(GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(0xFF193C33.toInt(), 0xFF142620.toInt())
