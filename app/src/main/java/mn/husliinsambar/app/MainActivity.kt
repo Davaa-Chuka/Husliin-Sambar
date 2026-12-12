@@ -1639,6 +1639,22 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    // Existing alarms are title-based. Relink only an unambiguous wish; do not modify another wish's alarms.
+    private fun syncEditedWishAlarms(previous: Wish, updated: Wish, before: List<Wish>) {
+        if (previous.title == updated.title && previous.gratitude == updated.gratitude) return
+        val matching = getAlarms()
+        if (matching.none { it.wish == previous.title }) return
+        if (before.count { it.title == previous.title } != 1 ||
+            before.any { it.id != previous.id && it.title == updated.title }) {
+            Toast.makeText(this, "Ижил нэртэй хүсэл байгаа тул сэрүүлгийн холбоосыг гараар нягтална уу.", Toast.LENGTH_LONG).show()
+            return
+        }
+        // Receiver reads saved data at firing time, so the existing schedule is not shifted.
+        saveAlarms(matching.map {
+            if (it.wish == previous.title) it.copy(wish = updated.title, gratitude = updated.gratitude) else it
+        })
+    }
+
     private fun editWish(old: Wish?, startAi: Boolean = false) {
         val editingWishId = old?.id ?: System.currentTimeMillis()
         val originalSteps = old?.let { suggestedActionSteps(it) } ?: emptyList()
@@ -1772,8 +1788,11 @@ class MainActivity : Activity() {
                     if (match >= 0) { completedTexts.removeAt(match); true } else false
                 } else old?.completedSteps ?: emptyList()
                 val item=Wish(editingWishId,name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(5).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString(), gratitude.text.toString(), if (changedSteps) editedSteps else old?.actionSteps ?: emptyList(), completed)
+                val before = all.toList()
                 if(old==null) all.add(item) else { val idx=all.indexOfFirst{it.id==old.id}; if(idx>=0) all[idx]=item }
-                save(all); renderList()
+                save(all)
+                if (old != null) syncEditedWishAlarms(old, item, before)
+                renderList()
             }
         }.create()
         editorDialog.setOnShowListener {

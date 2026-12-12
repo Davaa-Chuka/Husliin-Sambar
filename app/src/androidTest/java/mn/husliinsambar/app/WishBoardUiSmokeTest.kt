@@ -139,4 +139,35 @@ class WishBoardUiSmokeTest {
             }
         }
     }
+
+    @Test
+    fun editedWishRelinksOnlyItsExistingAlarm() {
+        val alarm = JSONObject().put("id", 77).put("wish", "UI TEST WISH")
+            .put("hour", 9).put("minute", 15).put("enabled", false)
+            .put("repeatDays", JSONArray(listOf(2, 4))).put("gratitude", "Old")
+        val other = JSONObject(alarm.toString()).put("id", 78).put("wish", "OTHER")
+        assertTrue(prefs.edit().putString("alarms_json", JSONArray().put(alarm).put(other).toString()).commit())
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val load = MainActivity::class.java.getDeclaredMethod("load").apply { isAccessible = true }
+                @Suppress("UNCHECKED_CAST")
+                val before = load.invoke(activity) as List<MainActivity.Wish>
+                val old = before.first()
+                val updated = old.copy(title = "RENAMED WISH", gratitude = "New")
+                val sync = MainActivity::class.java.getDeclaredMethod("syncEditedWishAlarms",
+                    MainActivity.Wish::class.java, MainActivity.Wish::class.java, List::class.java).apply { isAccessible = true }
+                sync.invoke(activity, old, updated, before)
+                val saved = JSONArray(prefs.getString("alarms_json", "[]"))
+                val linked = saved.getJSONObject(0)
+                assertEquals("RENAMED WISH", linked.getString("wish"))
+                assertEquals("New", linked.getString("gratitude"))
+                assertEquals(77, linked.getInt("id"))
+                assertEquals(9, linked.getInt("hour"))
+                assertEquals(15, linked.getInt("minute"))
+                assertFalse(linked.getBoolean("enabled"))
+                assertEquals("[2,4]", linked.getJSONArray("repeatDays").toString())
+                assertEquals("OTHER", saved.getJSONObject(1).getString("wish"))
+            }
+        }
+    }
 }

@@ -21,7 +21,6 @@ class AlarmReceiver : BroadcastReceiver() {
    context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)); return
   }
 
-  val wish = intent.getStringExtra("wish") ?: "Миний хүсэл"
   val prefs = context.getSharedPreferences("wishboard", Context.MODE_PRIVATE)
   val alarms = JSONArray(prefs.getString("alarms_json", "[]"))
   var saved: JSONObject? = null
@@ -30,9 +29,13 @@ class AlarmReceiver : BroadcastReceiver() {
    if (item?.optInt("id") == alarmId) { saved = item; break }
   }
 
-  // Use a user-written alarm message when provided; otherwise rotate tailored gratitude lines.
-  val customGratitude = saved?.optString("gratitude")?.trim().orEmpty()
-   .ifBlank { intent.getStringExtra("gratitude")?.trim().orEmpty() }
+  // The saved alarm can be updated by the wish editor after its PendingIntent was scheduled.
+  if (saved != null && !saved.optBoolean("enabled", true)) return
+  val wish = saved?.optString("wish")?.takeIf { it.isNotBlank() }
+   ?: intent.getStringExtra("wish") ?: "Миний хүсэл"
+  // An explicitly emptied saved gratitude must not resurrect stale PendingIntent text.
+  val customGratitude = if (saved != null) saved.optString("gratitude").trim()
+   else intent.getStringExtra("gratitude")?.trim().orEmpty()
   val affirmation = if (customGratitude.isNotBlank()) {
    "Баярлалаа.\n" + wish.trim().trimEnd('.', '!', '?') +
     ".\n" + customGratitude + "\nБаярлалаа, баярлалаа, баярлалаа."
