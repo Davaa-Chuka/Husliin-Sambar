@@ -1451,8 +1451,8 @@ class MainActivity : Activity() {
     }
 
 
-    private fun openWishConversation(wishId: Long?, fields: Map<String, EditText>) {
-        val key = "wish_chat_" + (wishId?.toString() ?: "draft")
+    private fun openWishConversation(wishId: Long, fields: Map<String, EditText>) {
+        val key = "wish_chat_" + wishId.toString()
         val history = try { org.json.JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 12, 20, 12) }
         val server = EditText(this).apply { hint = "HTTPS серверийн хаяг"; setText(prefs.getString("wish_chat_server", "")); styleWishField(this) }
@@ -1477,7 +1477,8 @@ class MainActivity : Activity() {
             val endpoint = server.text.toString().trim().trimEnd('/')
             val secret = token.text.toString().trim()
             val question = input.text.toString().trim()
-            if (!endpoint.startsWith("https://") || secret.isBlank() || question.isBlank()) {
+            val endpointUri = try { java.net.URI(endpoint) } catch (_: Exception) { null }
+            if (endpointUri?.scheme != "https" || endpointUri.host.isNullOrBlank() || endpointUri.userInfo != null || endpointUri.query != null || endpointUri.fragment != null || secret.isBlank() || question.isBlank()) {
                 Toast.makeText(this, "HTTPS хаяг, token, асуултаа оруулна уу.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
@@ -1485,8 +1486,10 @@ class MainActivity : Activity() {
             val context = fields.entries.joinToString("\n") { it.key + ": " + it.value.text.toString() }
             val outgoing = org.json.JSONArray()
             for (i in maxOf(0, history.length() - 38) until history.length()) outgoing.put(history.getJSONObject(i))
-            outgoing.put(JSONObject().put("role", "user").put("content", ("Хүслийн одоогийн мэдээлэл:\n" + context + "\nАсуулт: " + question).take(12000)))
+            outgoing.put(JSONObject().put("role", "user").put("content", ("Асуулт: " + question.take(6000) + "\nХүслийн одоогийн мэдээлэл:\n" + context).take(12000)))
             send.isEnabled = false
+            dialog.setCancelable(false)
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
             Thread {
                 try {
                     val connection = URL(endpoint + "/v1/wishes/chat").openConnection() as HttpURLConnection
@@ -1509,6 +1512,8 @@ class MainActivity : Activity() {
                         prefs.edit().putString(key, history.toString()).apply()
                         if (dialog.isShowing) {
                             input.setText(""); refresh(); send.isEnabled = true
+                            dialog.setCancelable(true)
+                            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = true
                             val proposal = result.optJSONObject("proposal")
                             if (proposal != null) {
                                 val changes = fields.filterKeys { proposal.opt(it) is String }
@@ -1525,6 +1530,8 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {
                     runOnUiThread {
                         send.isEnabled = true
+                        dialog.setCancelable(true)
+                        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = true
                         if (dialog.isShowing) Toast.makeText(this, "AI холболт амжилтгүй. Дахин оролдоно уу.", Toast.LENGTH_LONG).show()
                     }
                 }
@@ -1534,6 +1541,7 @@ class MainActivity : Activity() {
     }
 
     private fun editWish(old: Wish?) {
+        val editingWishId = old?.id ?: System.currentTimeMillis()
         val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(18,4,18,0) }
         val title=EditText(this).apply { hint="Хүслийн нэрээ бичээрэй…"; setText(old?.title ?: ""); styleWishField(this, 0xFFFFC857.toInt()) }
         val category=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Эрүүл мэнд","Гэр бүл","Санхүү","Ажил, бизнес","Аялал","Суралцах","Хувь хүний хөгжил","Бусад")); setSelection(listOf("Эрүүл мэнд","Гэр бүл","Санхүү","Ажил, бизнес","Аялал","Суралцах","Хувь хүний хөгжил","Бусад").indexOf(old?.category).coerceAtLeast(0)) }
@@ -1578,7 +1586,7 @@ class MainActivity : Activity() {
             text = "✦ Апп дотор AI-тай ярилцах"
             styleAccentButton(this, 0xFF167F78.toInt())
             setOnClickListener {
-                openWishConversation(old?.id, mapOf("title" to title, "goal" to goal, "timeline" to timeline, "plan" to plan, "nextAction" to nextAction, "feeling" to feeling))
+                openWishConversation(editingWishId, mapOf("title" to title, "goal" to goal, "timeline" to timeline, "plan" to plan, "nextAction" to nextAction, "feeling" to feeling))
             }
         })
 
@@ -1648,7 +1656,7 @@ class MainActivity : Activity() {
             val name=title.text.toString().trim()
             if(name.isNotEmpty()) {
                 val all=load()
-                val item=Wish(old?.id ?: System.currentTimeMillis(),name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(5).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString(), gratitude.text.toString(), old?.actionSteps ?: emptyList(), old?.completedSteps ?: emptyList())
+                val item=Wish(editingWishId,name,category.selectedItem.toString(),timeline.text.toString().ifBlank{"Тодорхойгүй"},feeling.text.toString(),old?.done ?: false, editingImageUris.take(5).toList(), goal.text.toString(), plan.text.toString(), nextAction.text.toString(), gratitude.text.toString(), old?.actionSteps ?: emptyList(), old?.completedSteps ?: emptyList())
                 if(old==null) all.add(item) else { val idx=all.indexOfFirst{it.id==old.id}; if(idx>=0) all[idx]=item }
                 save(all); renderList()
             }
