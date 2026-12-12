@@ -3,6 +3,8 @@ run-name: Android verification • ${{ github.sha }} • build
 on:
   workflow_dispatch:
   push:
+    branches: [ main, feature/ai-wish-redesign ]
+  pull_request:
     branches: [ main ]
 jobs:
   verify:
