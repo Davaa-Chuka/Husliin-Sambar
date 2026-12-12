@@ -1219,18 +1219,29 @@ class MainActivity : Activity() {
             })
         }
         items.forEach { w ->
+            val palette = when (w.category) {
+                "Эрүүл мэнд" -> intArrayOf(0xFF133E37.toInt(), 0xFF102521.toInt(), 0xFF8AD6B3.toInt())
+                "Гэр бүл" -> intArrayOf(0xFF482D42.toInt(), 0xFF251C2F.toInt(), 0xFFF0B1CE.toInt())
+                "Санхүү", "Ажил, бизнес" -> intArrayOf(0xFF343D28.toInt(), 0xFF1D291F.toInt(), 0xFFFFD36A.toInt())
+                "Аялал" -> intArrayOf(0xFF1B3C52.toInt(), 0xFF142539.toInt(), 0xFF91D6EC.toInt())
+                else -> intArrayOf(0xFF362C50.toInt(), 0xFF201B36.toInt(), 0xFFD2B9FF.toInt())
+            }
+            val accent = palette[2]
             val card = LinearLayout(this).apply {
-                orientation=LinearLayout.VERTICAL; setPadding(10,10,10,12)
+                orientation=LinearLayout.VERTICAL; setPadding(14,14,14,16)
                 background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(0xFF282044.toInt(), 0xFF10172D.toInt(), 0xFF1C1838.toInt())
-                ).apply { cornerRadius=24f; setStroke(2,0xFFFFD36A.toInt()) }
+                    intArrayOf(palette[0], palette[1])
+                ).apply { cornerRadius=28f; setStroke(1,accent) }
             }
             val steps = suggestedActionSteps(w)
             val progress = WishProgress.percent(steps.size, w.completedSteps)
             if (w.imageUris.isNotEmpty()) {
                 val gallery = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 w.imageUris.take(5).forEach { uriText ->
-                    val page = FrameLayout(this)
+                    val page = FrameLayout(this).apply {
+                        background = GradientDrawable().apply { cornerRadius = 20f; setColor(palette[1]) }
+                        clipToOutline = true
+                    }
                     val photo = ImageView(this).apply {
                         setImageURI(android.net.Uri.parse(uriText))
                         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -1241,15 +1252,15 @@ class MainActivity : Activity() {
                     page.addView(photo, FrameLayout.LayoutParams(-1, -1))
                     val caption = TextView(this).apply {
                         text = (if (w.done) "✓  " else "✧  ") + w.title
-                        textSize = 19f
-                        typeface = Typeface.DEFAULT_BOLD
+                        textSize = 16f
+                        typeface = Typeface.create("serif", Typeface.BOLD)
                         setTextColor(0xFFFFFFFF.toInt())
                         setPadding(14, 12, 14, 12)
                         setBackgroundColor(0x99080A1B.toInt())
                     }
                     page.addView(caption, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
                     gallery.addView(page, LinearLayout.LayoutParams(
-                        resources.displayMetrics.widthPixels - (resources.displayMetrics.density * 48).toInt(),
+                        maxOf(1, resources.displayMetrics.widthPixels - (resources.displayMetrics.density * 48).toInt()),
                         (resources.displayMetrics.density * 420).toInt()
                     ).apply { setMargins(0, 2, 8, 8) })
                 }
@@ -1259,6 +1270,15 @@ class MainActivity : Activity() {
                     addView(gallery)
                 }
                 card.addView(swipeGallery, LinearLayout.LayoutParams(-1, -2))
+                swipeGallery.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                    val width = right - left
+                    if (width > 0 && width != oldRight - oldLeft) {
+                        for (index in 0 until gallery.childCount) {
+                            val page = gallery.getChildAt(index)
+                            page.layoutParams = page.layoutParams.apply { this.width = width }
+                        }
+                    }
+                }
                 if (w.imageUris.size > 1) card.addView(TextView(this).apply {
                     text = "Зураг 1–${w.imageUris.size} / 5  •  Хажуу тийш шударна уу"
                     textSize = 11f; setTextColor(muted); gravity = Gravity.CENTER
@@ -1274,13 +1294,20 @@ class MainActivity : Activity() {
             metaStrip.addView(TextView(this).apply { text="◎  ${w.category}"; textSize=12f; typeface=Typeface.DEFAULT_BOLD; setTextColor(0xFFFFD36A.toInt()) },LinearLayout.LayoutParams(0,-2,1f))
             metaStrip.addView(TextView(this).apply { text="◷  ${w.timeline}"; textSize=12f; setTextColor(0xFFC8C0E5.toInt()); gravity=Gravity.END })
             card.addView(metaStrip)
-            card.addView(TextView(this).apply { text=w.feeling; textSize=14f; setTextColor(0xFFE1DDF0.toInt()); setPadding(8,5,8,8) })
+            if (w.feeling.isNotBlank()) card.addView(TextView(this).apply {
+                text=w.feeling; textSize=14f; setTextColor(0xFFF0EBE4.toInt()); setPadding(8,8,8,12)
+            })
+            if (w.nextAction.isNotBlank()) card.addView(TextView(this).apply {
+                text="ДАРААГИЙН АЛХАМ\n" + w.nextAction
+                textSize=13f; setTextColor(0xFFF0EBE4.toInt()); setPadding(14,12,14,12)
+                background = GradientDrawable().apply { cornerRadius=16f; setColor(palette[1]); setStroke(1,accent) }
+            })
             card.addView(TextView(this).apply { text="АХИЦ: ${progress}%"; textSize=12f; typeface=Typeface.DEFAULT_BOLD; setTextColor(0xFFFFD36A.toInt()); gravity=Gravity.END; setPadding(0,4,4,2) })
             val bar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100; this.progress=progress; progressTintList=android.content.res.ColorStateList.valueOf(0xFFFFC857.toInt()); progressBackgroundTintList=android.content.res.ColorStateList.valueOf(0xFF48445E.toInt()) }
             card.addView(bar,LinearLayout.LayoutParams(-1,12).apply { setMargins(4,0,4,8) })
             val primaryActions=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
             primaryActions.addView(Button(this).apply {
-                text="✓  ${if(w.done) "Биелсэн" else "Биелсэн"}"; styleAccentButton(this,0xFF138A59.toInt())
+                text=if(w.done) "↶ Сэргээх" else "✓ Биелсэн"; styleAccentButton(this,0xFF138A59.toInt())
                 setOnClickListener { save(load().map { if(it.id==w.id) it.copy(done=!it.done) else it }); renderList() }
             },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(2,4,3,4) })
             primaryActions.addView(Button(this).apply { text="✎  Засах"; styleAccentButton(this,0xFF176DB5.toInt()); setOnClickListener { editWish(w) } },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(3,4,3,4) })
@@ -1305,6 +1332,11 @@ class MainActivity : Activity() {
             secondaryActions.addView(Button(this).apply { text="☷  Үйлдэл • ${progress}%"; styleAccentButton(this,0xFF414568.toInt()); setOnClickListener { showActionPlanDialog(w) } },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(3,3,3,2) })
             secondaryActions.addView(Button(this).apply { text="G  Google"; styleAccentButton(this,0xFF303A59.toInt()); setOnClickListener { openIdeaSearch("https://www.google.com/search?q=", w.title) } },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(3,3,2,2) })
             card.addView(secondaryActions)
+            card.addView(Button(this).apply {
+                text="✦ AI-тай энэ хүслээ ярилцах"
+                styleAccentButton(this, palette[0])
+                setOnClickListener { editWish(w, startAi = true) }
+            }, LinearLayout.LayoutParams(-1,-2).apply { setMargins(2,8,2,0) })
             val lp=LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,10,0,0); list.addView(card,lp)
         }
         if(items.isEmpty()) list.addView(TextView(this).apply { text="Одоогоор хүсэл алга. Шинэ хүсэл нэмээрэй."; textSize=15f; setTextColor(muted); gravity=Gravity.CENTER; setPadding(20,45,20,20) })
@@ -1540,7 +1572,7 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    private fun editWish(old: Wish?) {
+    private fun editWish(old: Wish?, startAi: Boolean = false) {
         val editingWishId = old?.id ?: System.currentTimeMillis()
         val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(18,4,18,0) }
         val title=EditText(this).apply { hint="Хүслийн нэрээ бичээрэй…"; setText(old?.title ?: ""); styleWishField(this, 0xFFFFC857.toInt()) }
@@ -1670,6 +1702,7 @@ class MainActivity : Activity() {
             editorDialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { styleDarkButton(it) }
         }
         editorDialog.show()
+        if (startAi) openWishConversation(editingWishId, mapOf("title" to title, "goal" to goal, "timeline" to timeline, "plan" to plan, "nextAction" to nextAction, "feeling" to feeling))
         editorDialog.window?.setBackgroundDrawable(GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(0xFF211D3B.toInt(), 0xFF10172B.toInt())
