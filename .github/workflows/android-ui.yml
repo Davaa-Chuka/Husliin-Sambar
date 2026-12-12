@@ -37,7 +37,7 @@ jobs:
           target: google_apis
           profile: pixel_2
           disable-animations: true
-          script: gradle connectedDebugAndroidTest
+          script: gradle connectedDebugAndroidTest && mkdir -p ui-screens && adb pull /sdcard/Android/data/mn.husliinsambar.app/files/ui-screens/. ui-screens/
       - name: Save UI test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -46,3 +46,4 @@ jobs:
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
+            ui-screens/

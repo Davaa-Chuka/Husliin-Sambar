@@ -51,6 +51,47 @@ class WishBoardUiSmokeTest {
         assertTrue(button!!.performClick())
     }
 
+    private fun captureScreen(name: String) {
+        instrumentation.waitForIdleSync()
+        val dir = java.io.File(instrumentation.targetContext.getExternalFilesDir(null), "ui-screens")
+        check(dir.exists() || dir.mkdirs())
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        assertNotNull("Screenshot failed", bitmap)
+        java.io.File(dir, name + ".png").outputStream().use {
+            assertTrue(bitmap!!.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        bitmap?.recycle()
+    }
+
+    @Test
+    fun wishListSearchAndScreenEvidence() {
+        val second = JSONObject().put("id", 992L).put("title", "SECOND TEST WISH")
+            .put("category", "Бусад").put("timeline", "Тест")
+        val seed = JSONArray(prefs.getString("wishes_json", "[]")).put(second)
+        assertTrue(prefs.edit().putString("wishes_json", seed.toString()).commit())
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            captureScreen("mobile-home")
+            scenario.onActivity { activity ->
+                clickButton(activity, "DESKTOP")
+                assertLabel(activity, "МИНИЙ САМБАР")
+            }
+            captureScreen("desktop-home")
+            scenario.onActivity { activity ->
+                clickButton(activity, "Бүх хүсэл")
+                assertLabel(activity, "БҮХ ХҮСЭЛ")
+                assertLabel(activity, "SECOND TEST WISH")
+                val search = descendants(activity.window.decorView).filterIsInstance<android.widget.EditText>()
+                    .first { it.hint.toString().contains("Хүслээ хайх") }
+                assertEquals(View.VISIBLE, search.visibility)
+                search.setText("SECOND TEST")
+                assertLabel(activity, "SECOND TEST WISH")
+                assertFalse(descendants(activity.window.decorView).filterIsInstance<TextView>()
+                    .any { it.text.toString().contains("UI TEST WISH") })
+            }
+            captureScreen("desktop-search")
+        }
+    }
+
     @Test
     fun switchDesktopMobileAndRestoreMode() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

@@ -305,12 +305,12 @@ class MainActivity : Activity() {
         else
             listOf("⌂  Нүүр", "♡  Хүслүүд", "☑  Төлөвлөгөө", "▥  Ахиц", "▤  Хичээл", "✧  AI зөвлөх")
         menuLabels.forEachIndexed { i, label ->
-            val targetTab = when (i) { 0 -> 0; 1 -> 0; 2 -> 1; 3 -> 3; 4 -> 2; else -> 5 }
+            val targetTab = when (i) { 0 -> 0; 1 -> 6; 2 -> 1; 3 -> 3; 4 -> 2; else -> 5 }
             val b = Button(this).apply {
                 text = label
                 styleDarkButton(this)
                 textSize = if (desktop) 9f else 12f
-                if ((i == 0 && tab == 0) || (i == 2 && tab == 1) || (i == 3 && tab == 3) || (i == 4 && tab == 2) || (i == 5 && tab == 5)) styleGoldButton(this)
+                if ((i == 0 && tab == 0) || (i == 1 && tab == 6) || (i == 2 && tab == 1) || (i == 3 && tab == 3) || (i == 4 && tab == 2) || (i == 5 && tab == 5)) styleGoldButton(this)
                 setOnClickListener { tab = targetTab; render() }
             }
             tabs.addView(b, LinearLayout.LayoutParams(if (desktop) 0 else -2, dp(if (desktop) 42 else 54), if (desktop) 1f else 0f).apply { setMargins(dp(2), dp(1), dp(2), dp(4)) })
@@ -368,7 +368,7 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        search.visibility = if (tab == 0 || tab == 2 || tab == 3 || tab == 4 || tab == 5) View.GONE else View.VISIBLE
+        search.visibility = if (tab == 1 || tab == 6) View.VISIBLE else View.GONE
         primaryActionsRow.visibility = if (tab == 0) View.GONE else View.VISIBLE
         backupRow.visibility = if (tab == 0) View.GONE else View.VISIBLE
         renderList()
@@ -881,7 +881,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(3, 0, 0, 0) })
         val nav = panel("МИНИЙ САМБАР")
         nav.addView(Button(this).apply { text = "＋ Хүсэл нэмэх"; styleGoldButton(this); setOnClickListener { editWish(null) } })
-        nav.addView(Button(this).apply { text = "Бүх хүсэл"; styleDarkButton(this); setOnClickListener { tab = 3; render() } })
+        nav.addView(Button(this).apply { text = "Бүх хүсэл"; styleDarkButton(this); setOnClickListener { tab = 6; render() } })
         nav.addView(Button(this).apply { text = "16 хичээл"; styleDarkButton(this); setOnClickListener { tab = 2; render() } })
         nav.addView(Button(this).apply { text = "AI зураг"; styleDarkButton(this); setOnClickListener { tab = 5; render() } })
         wishes.forEach { item ->
@@ -1147,7 +1147,7 @@ class MainActivity : Activity() {
             renderDesktopHome()
             return
         }
-        val featuredWishId = if (tab == 0 && search.text.toString().isBlank()) load().firstOrNull()?.id else null
+        val featuredWishId = if (tab == 0) load().firstOrNull()?.id else null
         if (tab == 0 && featuredWishId != null) renderMobileHome()
         if (tab == 3) {
             val dreams = load()
@@ -1223,7 +1223,10 @@ class MainActivity : Activity() {
             list.addView(declaration)
             list.addView(Button(this).apply { text="Тунхаглалыг хадгалах"; setOnClickListener { declarationDraft=declaration.text.toString(); prefs.edit().putString("declaration",declarationDraft).apply(); Toast.makeText(this@MainActivity,"Хадгаллаа",Toast.LENGTH_SHORT).show() } })
         }
-        val query = search.text.toString().trim().lowercase()
+        val query = if (tab == 1 || tab == 6) search.text.toString().trim().lowercase() else ""
+        if (tab == 6) list.addView(TextView(this).apply {
+            text = "✦  БҮХ ХҮСЭЛ"; textSize = 19f; typeface = Typeface.create("serif", Typeface.BOLD); setTextColor(gold); setPadding(8,12,8,10)
+        })
         val items = load().filter { (query.isEmpty() || it.title.lowercase().contains(query) || it.category.lowercase().contains(query)) && (filter=="Бүгд" || (filter=="Биелсэн" && it.done) || (filter=="Хүлээгдэж буй" && !it.done)) && !(tab == 0 && featuredWishId != null && it.id == featuredWishId) }
         if (tab == 0) {
             list.addView(TextView(this).apply {
