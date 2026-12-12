@@ -1098,23 +1098,45 @@ class MainActivity : Activity() {
 
     private fun showActionPlanDialog(w: Wish) {
         val steps = suggestedActionSteps(w)
-        val done = w.completedSteps.filter { it in steps.indices }.toSet()
+        val done = w.completedSteps.filter { it in steps.indices }.toMutableSet()
         val pct = WishProgress.percent(steps.size, w.completedSteps)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18,10,18,8) }
-        content.addView(TextView(this).apply { text = "ҮЙЛДЛИЙН ТӨЛӨВЛӨГӨӨ  •  " + pct + "%"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(gold) })
-        content.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = pct }, LinearLayout.LayoutParams(-1,12).apply { setMargins(0,10,0,12) })
+        val summary = TextView(this).apply { text = "ҮЙЛДЛИЙН ТӨЛӨВЛӨГӨӨ  •  " + pct + "%"; textSize = 18f; typeface = Typeface.create("serif", Typeface.BOLD); setTextColor(gold) }
+        content.addView(summary)
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = pct
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFF8AD6B3.toInt())
+        }
+        content.addView(progressBar, LinearLayout.LayoutParams(-1,12).apply { setMargins(0,10,0,12) })
         steps.forEachIndexed { i, step ->
             content.addView(CheckBox(this).apply {
                 text = (i + 1).toString() + ".  " + step
                 textSize = 14f
                 setTextColor(0xFFE9E4FF.toInt())
                 isChecked = done.contains(i)
-                setOnCheckedChangeListener { _, checked -> toggleActionStep(w.id,i,checked) }
-            })
+                setPadding(12,12,12,12)
+                buttonTintList = android.content.res.ColorStateList.valueOf(0xFF8AD6B3.toInt())
+                background = GradientDrawable().apply { cornerRadius = 16f; setColor(0xFF20433B.toInt()) }
+                setOnCheckedChangeListener { _, checked ->
+                    toggleActionStep(w.id,i,checked)
+                    if (checked) done.add(i) else done.remove(i)
+                    val updatedPct = WishProgress.percent(steps.size, done.toList())
+                    summary.text = "ҮЙЛДЛИЙН ТӨЛӨВЛӨГӨӨ  •  " + updatedPct + "%"
+                    progressBar.progress = updatedPct
+                }
+            }, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,4,0,4) })
         }
-        AlertDialog.Builder(this).setTitle(w.title).setView(ScrollView(this).apply { addView(content) })
-            .setNeutralButton("Алхмуудаа өөрчлөх") { _, _ -> editActionSteps(w) }
-            .setPositiveButton("Хаах", null).show()
+        val dialog = AlertDialog.Builder(this).setTitle(w.title).setView(ScrollView(this).apply { addView(content) })
+            .setNeutralButton("Алхмуудаа өөрчлөх") { _, _ -> editActionSteps(load().firstOrNull { it.id == w.id } ?: w) }
+            .setPositiveButton("Хаах", null).create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF173D35.toInt(), 0xFF142620.toInt())
+            ).apply { cornerRadius = 22f; setStroke(1, 0xFFD5C089.toInt()) })
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { styleGoldButton(it) }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.let { styleDarkButton(it) }
+        }
+        dialog.show()
     }
 
     private fun renderList() {
@@ -1463,8 +1485,13 @@ class MainActivity : Activity() {
             textSize=13f; typeface=Typeface.DEFAULT_BOLD; setTextColor(gold); setPadding(0,0,0,8)
         })
         content.addView(TextView(this).apply {
+            text=lesson.first
+            textSize=23f; typeface=Typeface.create("serif", Typeface.BOLD); setTextColor(0xFFFFDFA0.toInt()); setPadding(0,8,0,16)
+        })
+        content.addView(TextView(this).apply {
             text=lessonDetails[index]
-            textSize=16f; setTextColor(0xFFF0ECFA.toInt()); setLineSpacing(5f,1f)
+            textSize=16f; setTextColor(0xFFF0ECFA.toInt()); setLineSpacing(7f,1.1f); setPadding(12,14,12,14)
+            background = GradientDrawable().apply { cornerRadius=18f; setColor(0xFF233D36.toInt()) }
         })
         val scroll=ScrollView(this).apply { addView(content) }
         val dialog=AlertDialog.Builder(this).setTitle(lesson.first).setView(scroll)
@@ -1474,7 +1501,7 @@ class MainActivity : Activity() {
             }.create()
         dialog.setOnShowListener {
             dialog.window?.setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF282044.toInt(),0xFF10172D.toInt())
+                intArrayOf(0xFF193C33.toInt(),0xFF142620.toInt())
             ).apply { cornerRadius=22f; setStroke(2,0xFFFFD36A.toInt()) })
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { styleGoldButton(it) }
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { styleDarkButton(it) }
@@ -1574,7 +1601,7 @@ class MainActivity : Activity() {
 
     private fun editWish(old: Wish?, startAi: Boolean = false) {
         val editingWishId = old?.id ?: System.currentTimeMillis()
-        val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(18,4,18,0) }
+        val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(18,10,18,12) }
         val title=EditText(this).apply { hint="Хүслийн нэрээ бичээрэй…"; setText(old?.title ?: ""); styleWishField(this, 0xFFFFC857.toInt()) }
         val category=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Эрүүл мэнд","Гэр бүл","Санхүү","Ажил, бизнес","Аялал","Суралцах","Хувь хүний хөгжил","Бусад")); setSelection(listOf("Эрүүл мэнд","Гэр бүл","Санхүү","Ажил, бизнес","Аялал","Суралцах","Хувь хүний хөгжил","Бусад").indexOf(old?.category).coerceAtLeast(0)) }
         val timeline=EditText(this).apply { hint="Жишээ: 2027 оны зун"; setText(old?.timeline ?: ""); styleWishField(this, 0xFF49C6B5.toInt()) }
@@ -1696,7 +1723,7 @@ class MainActivity : Activity() {
         editorDialog.setOnShowListener {
             editorDialog.window?.setBackgroundDrawable(GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF211D3B.toInt(), 0xFF10172B.toInt())
+                intArrayOf(0xFF193C33.toInt(), 0xFF142620.toInt())
             ).apply { cornerRadius = 24f; setStroke(2, 0xFFFFD36A.toInt()) })
             editorDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { styleGoldButton(it) }
             editorDialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { styleDarkButton(it) }
@@ -1705,7 +1732,7 @@ class MainActivity : Activity() {
         if (startAi) openWishConversation(editingWishId, mapOf("title" to title, "goal" to goal, "timeline" to timeline, "plan" to plan, "nextAction" to nextAction, "feeling" to feeling))
         editorDialog.window?.setBackgroundDrawable(GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(0xFF211D3B.toInt(), 0xFF10172B.toInt())
+            intArrayOf(0xFF193C33.toInt(), 0xFF142620.toInt())
         ).apply { cornerRadius = 24f; setStroke(2, 0xFFFFD36A.toInt()) })
     }
 
