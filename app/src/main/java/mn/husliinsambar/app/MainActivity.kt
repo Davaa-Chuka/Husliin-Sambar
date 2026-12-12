@@ -1046,7 +1046,7 @@ class MainActivity : Activity() {
         listOf("Сар бүр төлөвлөгөөгөө шинэчлэх","Орлогын нэмэлт эх үүсвэр хайх","Хуримтлал, хөрөнгө оруулалтаа судлах").forEach { tip ->
             ai.addView(TextView(this).apply { text="✓  $tip"; textSize=12f; setTextColor(0xFFECE6F8.toInt()); setPadding(0,5,0,5) })
         }
-        ai.setOnClickListener { tab=5; render() }
+        ai.setOnClickListener { editWish(w, startAi = true) }
         lower.addView(ai,LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(0,0,5,0) })
         val today=section("ӨНӨӨДРИЙН ЖИЖИГ ҮЙЛДЭЛ","▦",0xFFFFD36A.toInt())
         val todayTasks=listOf(w.nextAction.ifBlank { steps.firstOrNull() ?: "Зорилгынхоо нэг жижиг алхмыг хийх" },"Хийсэн ахицаа тэмдэглэх","Маргаашийн нэг алхмыг төлөвлөх")

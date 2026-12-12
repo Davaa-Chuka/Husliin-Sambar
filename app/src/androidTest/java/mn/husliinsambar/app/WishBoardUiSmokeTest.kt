@@ -88,4 +88,55 @@ class WishBoardUiSmokeTest {
             assertEquals("UI TEST WISH", JSONArray(prefs.getString("wishes_json", "[]")).getJSONObject(0).getString("title"))
         }
     }
+
+    @Test
+    fun actionPlanCheckboxPersistsProgress() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                clickButton(activity, "DESKTOP")
+                clickButton(activity, "Бүх алхмыг удирдах")
+            }
+            val step = device.wait(Until.findObject(By.textContains("TEST STEP ONE")), 10000)
+            assertNotNull("Action step missing", step)
+            step!!.click()
+            instrumentation.waitForIdleSync()
+            val saved = JSONArray(prefs.getString("wishes_json", "[]")).getJSONObject(0)
+            assertEquals(0, saved.getJSONArray("completedSteps").getInt(0))
+            device.pressBack()
+            scenario.recreate()
+            scenario.onActivity { activity -> assertLabel(activity, "50%") }
+        }
+    }
+
+    @Test
+    fun backupRestoresChatWithoutDuplicatingOrRemovingLocalMessages() {
+        fun exchange(question: String, answer: String): JSONArray = JSONArray()
+            .put(JSONObject().put("role", "user").put("content", question))
+            .put(JSONObject().put("role", "assistant").put("content", answer))
+        fun combine(first: JSONArray, second: JSONArray): JSONArray = JSONArray().apply {
+            for (i in 0 until first.length()) put(first.getJSONObject(i))
+            for (i in 0 until second.length()) put(second.getJSONObject(i))
+        }
+        val shared = exchange("TEST question", "TEST answer")
+        val local = exchange("Local question", "Local answer")
+        val imported = exchange("Imported question", "Imported answer")
+        val key = "wish_chat_991"
+        assertTrue(prefs.edit().putString(key, combine(shared, imported).toString()).commit())
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val create = MainActivity::class.java.getDeclaredMethod("createBackup").apply { isAccessible = true }
+                val restore = MainActivity::class.java.getDeclaredMethod("restoreBackup", JSONObject::class.java).apply { isAccessible = true }
+                val backup = create.invoke(activity) as JSONObject
+                assertEquals(4, backup.getJSONObject("wishChats").getJSONArray("991").length())
+                assertTrue(prefs.edit().putString(key, combine(shared, local).toString()).commit())
+                restore.invoke(activity, backup)
+                restore.invoke(activity, backup)
+                val history = JSONArray(prefs.getString(key, "[]"))
+                assertEquals(6, history.length())
+                assertEquals("Local question", history.getJSONObject(2).getString("content"))
+                assertEquals("Imported question", history.getJSONObject(4).getString("content"))
+                assertEquals("UI TEST WISH", JSONArray(prefs.getString("wishes_json", "[]")).getJSONObject(0).getString("title"))
+            }
+        }
+    }
 }
