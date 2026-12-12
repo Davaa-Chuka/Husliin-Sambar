@@ -39,3 +39,12 @@ Hosting provider дээр Root Directory-г `backend`, Build Command-г `npm ins
 5. Android аппын AI зураг хэсэгт HTTPS service URL болон access token-ийг оруулна.
 
 Render-ийн үнэгүй үйлчилгээ сул үед унтдаг тул эхний хүсэлт удаан эхэлж болно. Үүсгэсэн зураг бүр OpenAI API-ийн тусдаа төлбөр үүсгэнэ. Нууц түлхүүрийг GitHub эсвэл APK-д бүү хадгал.
+
+## Апп доторх хүслийн AI зөвлөх
+
+- POST /v1/wishes/chat — Bearer token болон messages массив (user/assistant) шаарддаг. Хариу нь reply болон proposal (эсвэл null).
+- OPENAI_CHAT_MODEL тохиргоо: анхдагч gpt-4.1-mini. OpenAI API дансны төлбөр ChatGPT Plus-ээс тусдаа.
+- Android аппын хүсэл засварлах хэсгээс AI чат нээгээд байрлуулсан HTTPS серверийн URL, APP_ACCESS_TOKEN утгаа оруулна. OpenAI API түлхүүрийг аппад оруулахгүй.
+- Хүслийн бичвэр болон сүүлийн чат сервер, OpenAI API руу дамжина. Нөөц файлд чатны түүх орно; нөөцөө хувийн газар хадгална. Серверийн token нөөц файлд орохгүй.
+- Хэрэглэгч зөвшөөрсний дараа AI санал засварын талбарт орно; Хадгалах товчоор баталгаажуулна.
+- Автомат шалгалт: cd backend, npm install, node --test server.test.js. Mock ашигладаг тул API төлбөргүй. Бодит deployment болон төхөөрөмжийн шалгалтыг орлохгүй.

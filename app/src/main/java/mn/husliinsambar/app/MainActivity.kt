@@ -859,7 +859,7 @@ class MainActivity : Activity() {
             textSize = 11f; setTextColor(green)
         })
         ai.addView(Button(this).apply {
-            text = "AI зөвлөх нээх"; styleDarkButton(this); setOnClickListener { editWish(w) }
+            text = "AI зөвлөх нээх"; styleDarkButton(this); setOnClickListener { editWish(w, startAi = true) }
         })
 
         val today = panel("▦  ӨНӨӨДРИЙН ҮЙЛДЭЛ")
@@ -1520,6 +1520,11 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { addView(transcript) }
         val input = EditText(this).apply { hint = "AI-д асуултаа бичнэ үү"; styleWishField(this) }
         val send = Button(this).apply { text = "Илгээх"; styleGoldButton(this) }
+        val status = TextView(this).apply { textSize = 12f; setTextColor(0xFFD4E8DD.toInt()); setPadding(0,6,0,6) }
+        val disclosure = TextView(this).apply {
+            text = "Илгээхэд хүслийн бичвэр болон сүүлийн ярилцлагууд таны тохируулсан серверээр OpenAI API руу дамжина. Нууц мэдээлэл оруулахгүй байхыг анхаарна уу."
+            textSize = 12f; setTextColor(0xFFD4E8DD.toInt())
+        }
         fun refresh() {
             transcript.text = (0 until history.length()).joinToString("\n\n") { i ->
                 val m = history.getJSONObject(i)
@@ -1527,10 +1532,10 @@ class MainActivity : Activity() {
             }
             scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
         }
-        layout.addView(server); layout.addView(token)
-        layout.addView(scroll, LinearLayout.LayoutParams(-1, (220 * resources.displayMetrics.density).toInt()))
-        layout.addView(input); layout.addView(send)
-        val dialog = AlertDialog.Builder(this).setTitle("Хүслийн AI зөвлөх").setView(layout).setNegativeButton("Хаах", null).create()
+        layout.addView(server); layout.addView(token); layout.addView(disclosure)
+        layout.addView(scroll, LinearLayout.LayoutParams(-1, (180 * resources.displayMetrics.density).toInt()))
+        layout.addView(input); layout.addView(status); layout.addView(send)
+        val dialog = AlertDialog.Builder(this).setTitle("Хүслийн AI зөвлөх").setView(ScrollView(this).apply { addView(layout) }).setNegativeButton("Хаах", null).create()
         refresh()
         send.setOnClickListener {
             val endpoint = server.text.toString().trim().trimEnd('/')
@@ -1543,10 +1548,28 @@ class MainActivity : Activity() {
             }
             prefs.edit().putString("wish_chat_server", endpoint).apply()
             val context = fields.entries.joinToString("\n") { it.key + ": " + it.value.text.toString() }
+            if (question.length > 6000) {
+                input.error = "Асуулт 6000 тэмдэгтээс хэтрэхгүй байна."
+                return@setOnClickListener
+            }
             val outgoing = org.json.JSONArray()
-            for (i in maxOf(0, history.length() - 38) until history.length()) outgoing.put(history.getJSONObject(i))
-            outgoing.put(JSONObject().put("role", "user").put("content", ("Асуулт: " + question.take(6000) + "\nХүслийн одоогийн мэдээлэл:\n" + context).take(12000)))
+            // Keep full exchanges within the server's request budget; the local history remains intact.
+            val tail = mutableListOf<JSONObject>()
+            var budget = 90000
+            for (i in history.length() - 2 downTo maxOf(0, history.length() - 38) step 2) {
+                val first = history.getJSONObject(i)
+                val second = history.getJSONObject(i + 1)
+                val cost = first.toString().length + second.toString().length
+                if (cost > budget) break
+                budget -= cost
+                tail.add(0, second)
+                tail.add(0, first)
+            }
+            tail.forEach { outgoing.put(it) }
+            outgoing.put(JSONObject().put("role", "user").put("content", ("Асуулт: " + question + "\nХүслийн одоогийн мэдээлэл:\n" + context).take(12000)))
             send.isEnabled = false
+            status.text = "AI хариулж байна…"
+            input.isEnabled = false
             dialog.setCancelable(false)
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
             Thread {
@@ -1571,6 +1594,8 @@ class MainActivity : Activity() {
                         prefs.edit().putString(key, history.toString()).apply()
                         if (dialog.isShowing) {
                             input.setText(""); refresh(); send.isEnabled = true
+                            input.isEnabled = true
+                            status.text = "Хариулт ирлээ."
                             dialog.setCancelable(true)
                             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = true
                             val proposal = result.optJSONObject("proposal")
@@ -1602,6 +1627,8 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {
                     runOnUiThread {
                         send.isEnabled = true
+                        input.isEnabled = true
+                        status.text = "Холболт амжилтгүй. Серверийн хаяг, token болон интернетээ шалгана уу."
                         dialog.setCancelable(true)
                         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = true
                         if (dialog.isShowing) Toast.makeText(this, "AI холболт амжилтгүй. Дахин оролдоно уу.", Toast.LENGTH_LONG).show()
