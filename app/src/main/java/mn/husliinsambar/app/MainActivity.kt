@@ -771,7 +771,7 @@ class MainActivity : Activity() {
                 setPadding(10, 9, 10, 9)
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(0xFF171A35.toInt(), 0xFF0B1028.toInt())
+                    intArrayOf(0xFF153A35.toInt(), 0xFF102322.toInt())
                 ).apply { cornerRadius = 16f; setStroke(1, accent) }
                 addView(TextView(this@MainActivity).apply {
                     text = title
@@ -851,7 +851,7 @@ class MainActivity : Activity() {
             text = "Бүх алхмыг удирдах"; styleGoldButton(this); setOnClickListener { showActionPlanDialog(w) }
         })
 
-        row(featured, plan)
+
 
         val ai = panel("🤖  AI ҮЙЛДЛИЙН ЗӨВЛӨХ", 0xFFB45BDE.toInt())
         ai.addView(TextView(this).apply {
@@ -859,7 +859,7 @@ class MainActivity : Activity() {
             textSize = 11f; setTextColor(green)
         })
         ai.addView(Button(this).apply {
-            text = "AI зөвлөх нээх"; styleDarkButton(this); setOnClickListener { tab = 5; render() }
+            text = "AI зөвлөх нээх"; styleDarkButton(this); setOnClickListener { editWish(w) }
         })
 
         val today = panel("▦  ӨНӨӨДРИЙН ҮЙЛДЭЛ")
@@ -872,14 +872,37 @@ class MainActivity : Activity() {
                 setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("today_${w.id}_$i", checked).apply() }
             })
         }
-        row(ai, today)
+
 
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(Button(this).apply { text = "＋ Хүсэл нэмэх"; styleGoldButton(this); setOnClickListener { editWish(null) } },
             LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, 3, 0) })
         actions.addView(Button(this).apply { text = "◷ Сэрүүлэг"; styleDarkButton(this); setOnClickListener { scheduleFor(w.title, null) } },
             LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(3, 0, 0, 0) })
-        list.addView(actions)
+        val nav = panel("МИНИЙ САМБАР")
+        nav.addView(Button(this).apply { text = "＋ Хүсэл нэмэх"; styleGoldButton(this); setOnClickListener { editWish(null) } })
+        nav.addView(Button(this).apply { text = "Бүх хүсэл"; styleDarkButton(this); setOnClickListener { tab = 3; render() } })
+        nav.addView(Button(this).apply { text = "16 хичээл"; styleDarkButton(this); setOnClickListener { tab = 2; render() } })
+        nav.addView(Button(this).apply { text = "AI зураг"; styleDarkButton(this); setOnClickListener { tab = 5; render() } })
+        wishes.forEach { item ->
+            nav.addView(Button(this).apply {
+                text = (if (item.id == w.id) "✦ " else "") + item.title
+                styleDarkButton(this)
+                setOnClickListener { prefs.edit().putLong("featured_wish_id", item.id).apply(); renderList() }
+            })
+        }
+        val center = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        center.addView(featured)
+        center.addView(plan)
+        center.addView(actions)
+        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        right.addView(ai)
+        right.addView(today)
+        val workspace = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+        workspace.addView(nav, LinearLayout.LayoutParams(0, -2, 0.85f).apply { setMargins(0,0,4,0) })
+        workspace.addView(center, LinearLayout.LayoutParams(0, -2, 1.6f).apply { setMargins(4,0,4,0) })
+        workspace.addView(right, LinearLayout.LayoutParams(0, -2, 1.1f).apply { setMargins(4,0,0,0) })
+        list.addView(workspace, LinearLayout.LayoutParams(-1,-2))
     }
 
     private fun renderMobileHome() {
