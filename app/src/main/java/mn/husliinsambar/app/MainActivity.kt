@@ -1970,12 +1970,21 @@ class MainActivity : Activity() {
     private val backupExportRequest = 5101
     private val backupImportRequest = 5102
 
+    private fun chatBackupSnapshot(): Map<String, String> =
+        prefs.all.mapNotNull { (key, value) ->
+            if (key.startsWith("wish_chat_") && key.removePrefix("wish_chat_").toLongOrNull() != null && value is String)
+                key to value else null
+        }.toMap()
+
     private fun createBackup(): JSONObject {
         val wishes = JSONArray(prefs.getString("wishes_json", "[]"))
         val alarms = JSONArray(prefs.getString("alarms_json", "[]"))
+        val chats = JSONObject()
+        chatBackupSnapshot().forEach { (key, value) -> chats.put(key.removePrefix("wish_chat_"), JSONArray(value)) }
         return JSONObject()
             .put("app", "HusliinSambar")
-            .put("backupVersion", 1)
+            .put("backupVersion", 2)
+            .put("wishChats", chats)
             .put("exportedAt", System.currentTimeMillis())
             .put("wishes", wishes)
             .put("alarms", alarms)
@@ -2013,6 +2022,36 @@ class MainActivity : Activity() {
         val oldReadLessons = prefs.getStringSet("read_lessons", emptySet())?.toSet() ?: emptySet()
         val oldAlarmItems = JSONArray(oldAlarms)
         val newAlarmItems = alarms
+        val oldChats = chatBackupSnapshot()
+        val importedChats = linkedMapOf<String, String>()
+        val rawChats = root.opt("wishChats")
+        require(rawChats == null || rawChats is JSONObject) { "AI түүхийн бүтэц буруу байна." }
+        val chats = rawChats as? JSONObject
+        if (chats != null) {
+            require(chats.length() <= 1000) { "AI түүхийн тоо хэт их байна." }
+            val keys = chats.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                require(id.toLongOrNull()?.let { it > 0 && it.toString() == id } == true) { "Хүслийн ID буруу байна." }
+                val incoming = chats.getJSONArray(id)
+                require(incoming.length() % 2 == 0) { "AI түүх бүрэн биш байна." }
+                for (index in 0 until incoming.length()) {
+                    val message = incoming.getJSONObject(index)
+                    require(message.optString("role") == if (index % 2 == 0) "user" else "assistant") { "AI түүхийн дараалал буруу." }
+                    require(message.opt("content") is String && message.getString("content").length <= 12000) { "AI түүхийн бичвэр буруу." }
+                }
+                val key = "wish_chat_" + id
+                val existing = JSONArray(oldChats[key] ?: "[]")
+                var common = 0
+                while (common < minOf(existing.length(), incoming.length()) &&
+                    existing.getJSONObject(common).optString("role") == incoming.getJSONObject(common).optString("role") &&
+                    existing.getJSONObject(common).optString("content") == incoming.getJSONObject(common).optString("content")) common++
+                if (common % 2 != 0) common--
+                // Preserve local exchanges. Append only the imported tail after the shared exchanges.
+                for (index in common until incoming.length()) existing.put(incoming.getJSONObject(index))
+                importedChats[key] = existing.toString()
+            }
+        }
 
         fun cancelScheduled(items: JSONArray) {
             val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
@@ -2043,6 +2082,7 @@ class MainActivity : Activity() {
                         .mapNotNull { root.optJSONArray("readLessons")?.optString(it) }
                         .toSet()
                 )
+                .apply { importedChats.forEach { (key, value) -> putString(key, value) } }
                 .commit()
             check(saved) { "Мэдээллийг төхөөрөмжид хадгалж чадсангүй." }
 
@@ -2067,6 +2107,12 @@ class MainActivity : Activity() {
                     .putString("alarms_json", oldAlarms)
                     .putString("declaration", oldDeclaration)
                     .putStringSet("read_lessons", oldReadLessons)
+                    .apply {
+                        importedChats.keys.forEach { key ->
+                            val previous = oldChats[key]
+                            if (previous == null) remove(key) else putString(key, previous)
+                        }
+                    }
                     .commit()
                 check(rolledBack) { "Өмнөх мэдээллийг буцааж хадгалж чадсангүй." }
                 for (i in 0 until oldAlarmItems.length()) {
