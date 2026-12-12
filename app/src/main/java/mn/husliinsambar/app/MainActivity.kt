@@ -2042,13 +2042,21 @@ class MainActivity : Activity() {
                 }
                 val key = "wish_chat_" + id
                 val existing = JSONArray(oldChats[key] ?: "[]")
-                var common = 0
-                while (common < minOf(existing.length(), incoming.length()) &&
-                    existing.getJSONObject(common).optString("role") == incoming.getJSONObject(common).optString("role") &&
-                    existing.getJSONObject(common).optString("content") == incoming.getJSONObject(common).optString("content")) common++
-                if (common % 2 != 0) common--
-                // Preserve local exchanges. Append only the imported tail after the shared exchanges.
-                for (index in common until incoming.length()) existing.put(incoming.getJSONObject(index))
+                require(existing.length() % 2 == 0) { "Төхөөрөмжийн AI түүх бүрэн биш байна." }
+                // Match entire exchanges in order, even when the local history has diverged.
+                // Re-importing the same backup then becomes a no-op without deleting local messages.
+                fun sameMessage(localIndex: Int, importedIndex: Int): Boolean {
+                    val local = existing.getJSONObject(localIndex)
+                    val imported = incoming.getJSONObject(importedIndex)
+                    return local.optString("role") == imported.optString("role") &&
+                        local.optString("content") == imported.optString("content")
+                }
+                var matched = 0
+                for (localIndex in 0 until existing.length() step 2) {
+                    if (matched >= incoming.length()) break
+                    if (sameMessage(localIndex, matched) && sameMessage(localIndex + 1, matched + 1)) matched += 2
+                }
+                for (index in matched until incoming.length()) existing.put(incoming.getJSONObject(index))
                 importedChats[key] = existing.toString()
             }
         }
