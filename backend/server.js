@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -105,11 +106,21 @@ app.post("/v1/wishes/chat", requireConfig, async (req, res) => {
     if (!response.ok) return res.status(502).json({error:"AI service unavailable."});
     const payload = await response.json();
     const result = JSON.parse(payload.choices[0].message.content);
-    if (typeof result.reply !== "string") throw new Error("Invalid reply");
-    res.json({reply:result.reply, proposal:result.proposal || null});
+    if (typeof result.reply !== "string" || !result.reply.trim() || result.reply.length > 12000) throw new Error("Invalid reply");
+    const proposal = {};
+    for (const key of ["title", "goal", "timeline", "plan", "nextAction", "feeling"]) {
+      const value = result.proposal?.[key];
+      if (typeof value === "string" && value.trim() && value.length <= 12000) proposal[key] = value;
+    }
+    const steps = result.proposal?.actionSteps;
+    if (Array.isArray(steps) && steps.length >= 1 && steps.length <= 50 && steps.every(x => typeof x === "string" && x.trim() && x.length <= 1000 && !/[\r\n]/.test(x))) proposal.actionSteps = steps;
+    res.json({reply:result.reply, proposal:Object.keys(proposal).length ? proposal : null});
   } catch {
     res.status(502).json({error:"AI conversation failed."});
   }
 });
 
-app.listen(port, "0.0.0.0", () => console.log(`Husliin Sambar image API listening on ${port}`));
+export { app };
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  app.listen(port, "0.0.0.0", () => console.log(`Husliin Sambar image API listening on ${port}`));
+}
