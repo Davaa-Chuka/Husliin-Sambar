@@ -51,19 +51,37 @@ class WishBoardUiSmokeTest {
         assertTrue(button!!.performClick())
     }
 
-    private fun captureScreen(name: String) {
-        instrumentation.waitForIdleSync()
+    private fun captureScreen(name: String, expectedLabel: String, previous: String? = null) {
         require(name.matches(Regex("[a-z-]+")))
+        assertTrue("Expected screen not visible: " + expectedLabel,
+            device.wait(Until.hasObject(By.textContains(expectedLabel)), 10000))
+        instrumentation.waitForIdleSync()
+        device.waitForIdle(2000)
         val dir = java.io.File(instrumentation.targetContext.filesDir, "ui-screens")
         check(dir.exists() || dir.mkdirs())
-        val bitmap = instrumentation.uiAutomation.takeScreenshot()
-        assertNotNull("Screenshot failed", bitmap)
         val output = java.io.File(dir, name + ".png")
-        output.outputStream().use {
-            assertTrue(bitmap!!.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
-        }
-        bitmap?.recycle()
-        assertTrue("Screenshot file is empty", output.length() > 0)
+        val previousFile = previous?.let { java.io.File(dir, it + ".png") }
+        val previousBitmap = previousFile?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
+        try {
+            // The accessibility tree can update before the compositor presents the new frame.
+            val deadline = android.os.SystemClock.elapsedRealtime() + 5000
+            do {
+                android.os.SystemClock.sleep(250)
+                val bitmap = instrumentation.uiAutomation.takeScreenshot()
+                if (bitmap != null) {
+                    try {
+                        if (previousBitmap == null || !bitmap.sameAs(previousBitmap)) {
+                            output.outputStream().use {
+                                assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                            }
+                            assertTrue("Screenshot file is empty", output.length() > 0)
+                            return
+                        }
+                    } finally { bitmap.recycle() }
+                }
+            } while (android.os.SystemClock.elapsedRealtime() < deadline)
+            fail("Screenshot did not advance to " + name)
+        } finally { previousBitmap?.recycle() }
     }
 
     @Test
@@ -73,12 +91,12 @@ class WishBoardUiSmokeTest {
         val seed = JSONArray(prefs.getString("wishes_json", "[]")).put(second)
         assertTrue(prefs.edit().putString("wishes_json", seed.toString()).commit())
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            captureScreen("mobile-home")
+            captureScreen("mobile-home", "МИНИЙ ХҮСЭЛ")
             scenario.onActivity { activity ->
                 clickButton(activity, "DESKTOP")
                 assertLabel(activity, "МИНИЙ САМБАР")
             }
-            captureScreen("desktop-home")
+            captureScreen("desktop-home", "МИНИЙ САМБАР", "mobile-home")
             scenario.onActivity { activity ->
                 clickButton(activity, "Бүх хүсэл")
                 assertLabel(activity, "БҮХ ХҮСЭЛ")
@@ -91,7 +109,7 @@ class WishBoardUiSmokeTest {
                 assertFalse(descendants(activity.window.decorView).filterIsInstance<TextView>()
                     .any { it.text.toString().contains("UI TEST WISH") })
             }
-            captureScreen("desktop-search")
+            captureScreen("desktop-search", "SECOND TEST WISH", "desktop-home")
         }
     }
 

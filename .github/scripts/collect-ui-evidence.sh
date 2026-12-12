@@ -19,11 +19,16 @@ done
 python3 - <<'PY'
 from pathlib import Path
 import struct
+import hashlib
+hashes = set()
 for name in ("mobile-home", "desktop-home", "desktop-search"):
     p = Path("ui-screens") / (name + ".png")
     raw = p.read_bytes()
     assert raw[:8] == b"\x89PNG\r\n\x1a\n", f"Invalid PNG: {p}"
     width, height = struct.unpack(">II", raw[16:24])
     assert width > 0 and height > 0, f"Invalid dimensions: {p}"
-    print(f"{p}: {width}x{height}, {len(raw)} bytes")
+    digest = hashlib.sha256(raw).hexdigest()
+    assert digest not in hashes, f"Duplicate screenshot: {p}"
+    hashes.add(digest)
+    print(f"{p}: {width}x{height}, {len(raw)} bytes, SHA256={digest}")
 PY
