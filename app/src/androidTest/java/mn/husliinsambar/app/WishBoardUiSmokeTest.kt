@@ -54,15 +54,16 @@ class WishBoardUiSmokeTest {
     private fun captureScreen(name: String) {
         instrumentation.waitForIdleSync()
         require(name.matches(Regex("[a-z-]+")))
-        // connectedDebugAndroidTest may uninstall the target app before artifact collection.
-        // Shell-owned temporary files survive that cleanup on the disposable emulator.
-        val path = "/data/local/tmp/wishboard-ui/" + name + ".png"
-        val command = "mkdir -p /data/local/tmp/wishboard-ui && screencap -p " +
-            path + " && test -s " + path + " && echo SCREEN_OK"
-        val result = android.os.ParcelFileDescriptor.AutoCloseInputStream(
-            instrumentation.uiAutomation.executeShellCommand(command)
-        ).bufferedReader().use { it.readText() }
-        assertTrue("Screenshot not saved: " + name, result.contains("SCREEN_OK"))
+        val dir = java.io.File(instrumentation.targetContext.filesDir, "ui-screens")
+        check(dir.exists() || dir.mkdirs())
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        assertNotNull("Screenshot failed", bitmap)
+        val output = java.io.File(dir, name + ".png")
+        output.outputStream().use {
+            assertTrue(bitmap!!.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        bitmap?.recycle()
+        assertTrue("Screenshot file is empty", output.length() > 0)
     }
 
     @Test

@@ -37,7 +37,7 @@ jobs:
           target: google_apis
           profile: pixel_2
           disable-animations: true
-          script: adb shell rm -rf /data/local/tmp/wishboard-ui && gradle connectedDebugAndroidTest && mkdir -p ui-screens && adb pull /data/local/tmp/wishboard-ui/mobile-home.png ui-screens/mobile-home.png && adb pull /data/local/tmp/wishboard-ui/desktop-home.png ui-screens/desktop-home.png && adb pull /data/local/tmp/wishboard-ui/desktop-search.png ui-screens/desktop-search.png && test -s ui-screens/mobile-home.png && test -s ui-screens/desktop-home.png && test -s ui-screens/desktop-search.png
+          script: bash .github/scripts/collect-ui-evidence.sh
       - name: Save UI test reports
         if: always()
         uses: actions/upload-artifact@v4
