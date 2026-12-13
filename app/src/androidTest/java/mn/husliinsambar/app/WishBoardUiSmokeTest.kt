@@ -208,6 +208,62 @@ class WishBoardUiSmokeTest {
     }
 
     @Test
+    fun newWishAiEntryOpensDraftAndCancelKeepsSavedWishes() {
+        val before = prefs.getString("wishes_json", "")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                clickButton(activity, "Хүслүүд")
+                clickButton(activity, "AI-аар шинэ хүсэл бүтээх")
+            }
+            assertTrue(device.wait(Until.hasObject(By.text("Хүслийн AI зөвлөх")), 10000))
+            device.pressBack()
+            assertTrue(device.wait(Until.hasObject(By.textContains("ШИНЭ ХҮСЭЛ")), 10000))
+            device.pressBack()
+            instrumentation.waitForIdleSync()
+            assertEquals(before, prefs.getString("wishes_json", ""))
+        }
+    }
+
+    @Test
+    fun cancelledPhotoRemovalPreservesSavedPhoto() {
+        val photo = java.io.File(instrumentation.targetContext.filesDir, "test-wish-photo.png")
+        val bitmap = android.graphics.Bitmap.createBitmap(32,32,android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.GREEN)
+        photo.outputStream().use { assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+        bitmap.recycle()
+        val uri = android.net.Uri.fromFile(photo).toString()
+        val wishes = JSONArray(prefs.getString("wishes_json","[]"))
+        wishes.getJSONObject(0).put("imageUris", JSONArray(listOf(uri)))
+        assertTrue(prefs.edit().putString("wishes_json", wishes.toString()).commit())
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    val load = MainActivity::class.java.getDeclaredMethod("load").apply { isAccessible = true }
+                    @Suppress("UNCHECKED_CAST")
+                    val item = (load.invoke(activity) as List<MainActivity.Wish>).first()
+                    assertEquals(listOf(uri), item.imageUris)
+                    val edit = MainActivity::class.java.getDeclaredMethod("editWish", MainActivity.Wish::class.java, Boolean::class.javaPrimitiveType!!).apply { isAccessible = true }
+                    edit.invoke(activity, item, false)
+                }
+                val remove = device.wait(Until.findObject(By.textContains("Сонгосон зургаас хасах")), 10000)
+                assertNotNull("Remove photo button missing", remove)
+                remove!!.click()
+                val first = device.wait(Until.findObject(By.text("1. Зураг")), 10000)
+                assertNotNull(first)
+                first!!.click()
+                assertTrue(device.wait(Until.hasObject(By.textContains("0/5")),10000))
+                device.pressBack()
+                instrumentation.waitForIdleSync()
+                assertEquals(uri, JSONArray(prefs.getString("wishes_json","[]")).getJSONObject(0).getJSONArray("imageUris").getString(0))
+                assertTrue(photo.exists())
+                val decoded = android.graphics.BitmapFactory.decodeFile(photo.absolutePath)
+                assertNotNull(decoded)
+                decoded?.recycle()
+            }
+        } finally { photo.delete() }
+    }
+
+    @Test
     fun actionPlanCheckboxPersistsProgress() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->

@@ -1062,9 +1062,16 @@ class MainActivity : Activity() {
             list.addView(Button(this).apply { text="Тунхаглалыг хадгалах"; setOnClickListener { declarationDraft=declaration.text.toString(); prefs.edit().putString("declaration",declarationDraft).apply(); Toast.makeText(this@MainActivity,"Хадгаллаа",Toast.LENGTH_SHORT).show() } })
         }
         val query = if (tab == 1 || tab == 6) search.text.toString().trim().lowercase() else ""
-        if (tab == 6) list.addView(TextView(this).apply {
-            text = "✦  БҮХ ХҮСЭЛ"; textSize = 19f; typeface = Typeface.create("serif", Typeface.BOLD); setTextColor(gold); setPadding(8,12,8,10)
-        })
+        if (tab == 6) {
+            list.addView(TextView(this).apply {
+                text = "✦  БҮХ ХҮСЭЛ"; textSize = 19f; typeface = Typeface.create("serif", Typeface.BOLD); setTextColor(gold); setPadding(8,12,8,10)
+            })
+            list.addView(Button(this).apply {
+                text = "✦ AI-аар шинэ хүсэл бүтээх"
+                styleGoldButton(this)
+                setOnClickListener { editWish(null, startAi = true) }
+            }, LinearLayout.LayoutParams(-1,-2).apply { setMargins(2,2,2,8) })
+        }
         val items = load().filter { (query.isEmpty() || it.title.lowercase().contains(query) || it.category.lowercase().contains(query)) && (filter=="Бүгд" || (filter=="Биелсэн" && it.done) || (filter=="Хүлээгдэж буй" && !it.done)) && !(tab == 0 && featuredWishId != null && it.id == featuredWishId) }
         if (tab == 0) {
             list.addView(TextView(this).apply {
