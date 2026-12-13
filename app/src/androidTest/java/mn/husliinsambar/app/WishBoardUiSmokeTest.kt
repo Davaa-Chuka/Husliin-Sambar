@@ -162,6 +162,28 @@ class WishBoardUiSmokeTest {
     }
 
     @Test
+    fun aiProposalAcceptsStepsWithoutBlankOrInvalidOverwrite() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val fields = mapOf(
+                    "title" to android.widget.EditText(activity).apply { setText("Original wish") },
+                    "goal" to android.widget.EditText(activity).apply { setText("Original goal") },
+                    "actionSteps" to android.widget.EditText(activity).apply { setText("Original step") }
+                )
+                val method = MainActivity::class.java.getDeclaredMethod("validatedWishProposal", JSONObject::class.java, Map::class.java).apply { isAccessible = true }
+                val proposal = JSONObject().put("title", "").put("goal", "New goal")
+                    .put("actionSteps", JSONArray(listOf("First step", "Second step")))
+                    .put("unknown", "Ignored")
+                val changes = method.invoke(activity, proposal, fields) as Map<*, *>
+                assertEquals(mapOf("goal" to "New goal", "actionSteps" to "First step\nSecond step"), changes)
+                assertEquals("Original wish", fields["title"]!!.text.toString())
+                val invalid = JSONObject().put("goal", 42).put("actionSteps", JSONArray(listOf("Bad\nstep")))
+                assertTrue((method.invoke(activity, invalid, fields) as Map<*, *>).isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun actionPlanCheckboxPersistsProgress() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->

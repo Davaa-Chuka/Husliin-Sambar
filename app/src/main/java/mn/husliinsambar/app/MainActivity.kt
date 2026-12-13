@@ -1471,6 +1471,23 @@ class MainActivity : Activity() {
         settings.show()
     }
 
+    private fun validatedWishProposal(proposal: JSONObject, fields: Map<String, EditText>): Map<String, String> {
+        val changes = linkedMapOf<String, String>()
+        fields.keys.filter { it != "actionSteps" }.forEach { k ->
+            val value = proposal.opt(k) as? String
+            if (!value.isNullOrBlank() && value.length <= 12000 && value != fields[k]?.text.toString()) changes[k] = value
+        }
+        val proposedSteps = proposal.optJSONArray("actionSteps")
+        if (proposedSteps != null && proposedSteps.length() in 1..50 && fields.containsKey("actionSteps")) {
+            val items = (0 until proposedSteps.length()).map { proposedSteps.opt(it) as? String }
+            if (items.all { !it.isNullOrBlank() && it.length <= 1000 && !it.contains('\n') && !it.contains('\r') }) {
+                val text = items.filterNotNull().joinToString("\n")
+                if (text != fields["actionSteps"]?.text.toString()) changes["actionSteps"] = text
+            }
+        }
+        return changes
+    }
+
     private fun openWishConversation(wishId: Long, fields: Map<String, EditText>) {
         val key = "wish_chat_" + wishId.toString()
         val history = try { org.json.JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
@@ -1571,19 +1588,7 @@ class MainActivity : Activity() {
                             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = true
                             val proposal = result.optJSONObject("proposal")
                             if (proposal != null) {
-                                val changes = linkedMapOf<String, String>()
-                                fields.keys.filter { it != "actionSteps" }.forEach { k ->
-                                    val value = proposal.opt(k) as? String
-                                    if (!value.isNullOrBlank() && value != fields[k]?.text.toString()) changes[k] = value
-                                }
-                                val proposedSteps = proposal.optJSONArray("actionSteps")
-                                if (proposedSteps != null && proposedSteps.length() in 1..50 && fields.containsKey("actionSteps")) {
-                                    val items = (0 until proposedSteps.length()).map { proposedSteps.opt(it) as? String }
-                                    if (items.all { !it.isNullOrBlank() && it.length <= 1000 && !it.contains('\n') && !it.contains('\r') }) {
-                                        val text = items.filterNotNull().joinToString("\n")
-                                        if (text != fields["actionSteps"]?.text.toString()) changes["actionSteps"] = text
-                                    }
-                                }
+                                val changes = validatedWishProposal(proposal, fields)
                                 val labels = mapOf("title" to "Хүсэл", "goal" to "Зорилго", "timeline" to "Хугацаа", "plan" to "Төлөвлөгөө", "nextAction" to "Дараагийн үйлдэл", "feeling" to "Мэдрэмж", "actionSteps" to "Үйлдлийн алхмууд")
                                 if (changes.isNotEmpty()) AlertDialog.Builder(this)
                                     .setTitle("AI санал — зөвшөөрөх үү?")
@@ -1688,7 +1693,7 @@ class MainActivity : Activity() {
             text = "✦ ChatGPT-тэй хүслээ ярилцах"
             styleAccentButton(this, 0xFF7357C8.toInt())
             setOnClickListener {
-                val prompt = "Миний хүсэл: " + title.text + "\nЗорилго: " + goal.text + "\nХугацаа: " + timeline.text + "\nТөлөвлөгөө: " + plan.text + "\nМэдрэмж: " + feeling.text + "\nДараагийн алхам: " + nextAction.text + "\nТалархал: " + gratitude.text + "\nНадаас тодруулах асуулт асууж, бодитой зорилго, алхмууд боловсруул. Зөвшөөрсний дараа title, timeline, feeling, goal, plan, nextAction, gratitude гэсэн текстэн түлхүүртэй JSON объект гарга."
+                val prompt = "Миний хүсэл: " + title.text + "\nЗорилго: " + goal.text + "\nХугацаа: " + timeline.text + "\nТөлөвлөгөө: " + plan.text + "\nМэдрэмж: " + feeling.text + "\nДараагийн алхам: " + nextAction.text + "\nТалархал: " + gratitude.text + "\nНадаас тодруулах асуулт асууж, бодитой зорилго, алхмууд боловсруул. Зөвшөөрсний дараа title, timeline, feeling, goal, plan, nextAction, gratitude гэсэн текстэн түлхүүр, actionSteps гэсэн текстийн массивтай JSON объект гарга. Хоосон эсвэл өөрчлөхгүй талбарыг бүү оруул."
                 val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, prompt) }
                 startActivity(Intent.createChooser(send, "ChatGPT сонгоно уу"))
             }
@@ -1704,11 +1709,22 @@ class MainActivity : Activity() {
                     try {
                         val raw = input.text.toString().trim()
                         val json = org.json.JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
-                        val fields = mapOf("title" to title, "timeline" to timeline, "feeling" to feeling, "goal" to goal, "plan" to plan, "nextAction" to nextAction, "gratitude" to gratitude)
-                        require(fields.keys.any { json.opt(it) is String })
-                        fields.forEach { (key, field) -> if (json.opt(key) is String) field.setText(json.getString(key)) }
-                        dialog.dismiss()
-                        Toast.makeText(this@MainActivity, "Бичвэрээ шалгаад Хадгалах дарна уу.", Toast.LENGTH_LONG).show()
+                        val fields = mapOf("title" to title, "timeline" to timeline, "feeling" to feeling, "goal" to goal, "plan" to plan, "nextAction" to nextAction, "gratitude" to gratitude, "actionSteps" to stepsEditor)
+                        val changes = validatedWishProposal(json, fields)
+                        if (changes.isEmpty()) {
+                            input.error = "Шинэ эсвэл зөв бүтэцтэй мэдээлэл олдсонгүй."
+                            return@setOnClickListener
+                        }
+                        val labels = mapOf("title" to "Хүсэл", "timeline" to "Хугацаа", "feeling" to "Мэдрэмж", "goal" to "Зорилго", "plan" to "Төлөвлөгөө", "nextAction" to "Дараагийн алхам", "gratitude" to "Талархал", "actionSteps" to "Үйлдлийн алхмууд")
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Өөрчлөлтөө нягтална уу")
+                            .setMessage(changes.entries.joinToString("\n\n") { (key, value) -> (labels[key] ?: key) + ":\n" + value })
+                            .setNegativeButton("Болих", null)
+                            .setPositiveButton("Засварын талбарт оруулах") { _, _ ->
+                                changes.forEach { (key, value) -> fields[key]?.setText(value) }
+                                dialog.dismiss()
+                                Toast.makeText(this@MainActivity, "Бичвэрээ шалгаад Хадгалах дарна уу.", Toast.LENGTH_LONG).show()
+                            }.show()
                     } catch (_: Exception) { input.error = "JSON хариултаа бүтнээр нь оруулна уу." }
                 }
             }
