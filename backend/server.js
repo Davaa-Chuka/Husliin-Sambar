@@ -84,6 +84,12 @@ app.post("/v1/images/edit", requireConfig, upload.array("images", 16), async (re
 });
 
 
+// Authenticated configuration probe; deliberately does not call OpenAI or send wish data.
+app.get("/v1/wishes/status", requireConfig, (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ok:true, service:"husliin-sambar-wish-chat", apiConfigured:true});
+});
+
 app.post("/v1/wishes/chat", requireConfig, async (req, res) => {
   const messages = req.body?.messages;
   if (!Array.isArray(messages) || messages.length < 1 || messages.length > 40 ||

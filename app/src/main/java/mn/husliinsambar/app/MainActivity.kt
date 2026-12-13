@@ -1386,6 +1386,11 @@ class MainActivity : Activity() {
             textSize = 13f; setTextColor(0xFFD4E8DD.toInt()); setPadding(0,0,0,12)
         })
         form.addView(server); form.addView(token)
+        val probeStatus = TextView(this).apply {
+            textSize = 13f; setTextColor(0xFFD4E8DD.toInt()); setPadding(0,8,0,8)
+        }
+        val probe = Button(this).apply { text = "Холболт шалгах"; styleGoldButton(this) }
+        form.addView(probe); form.addView(probeStatus)
         val settings = AlertDialog.Builder(this).setTitle("AI холболтын тохиргоо")
             .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton("Болих", null)
@@ -1411,6 +1416,57 @@ class MainActivity : Activity() {
                 onSaved()
                 settings.dismiss()
             }
+        }
+        probe.setOnClickListener {
+            val endpoint = server.text.toString().trim().trimEnd('/')
+            val secret = token.text.toString().trim()
+            if (!validWishChatEndpoint(endpoint)) {
+                server.error = "Зөв HTTPS хаяг оруулна уу."
+                return@setOnClickListener
+            }
+            if (secret.isBlank() || secret.any { it.isWhitespace() }) {
+                token.error = "Серверийн access token оруулна уу."
+                return@setOnClickListener
+            }
+            probe.isEnabled = false
+            server.isEnabled = false
+            token.isEnabled = false
+            settings.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+            probeStatus.text = "Серверийн холболтыг шалгаж байна…"
+            Thread {
+                val message = try {
+                    val connection = URL(endpoint + "/v1/wishes/status").openConnection() as HttpURLConnection
+                    try {
+                        connection.requestMethod = "GET"
+                        connection.instanceFollowRedirects = false
+                        connection.connectTimeout = 20000
+                        connection.readTimeout = 30000
+                        connection.setRequestProperty("Authorization", "Bearer " + secret)
+                        when (connection.responseCode) {
+                            200 -> {
+                                val result = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                                if (result.optBoolean("ok") && result.optString("service") == "husliin-sambar-wish-chat" && result.optBoolean("apiConfigured"))
+                                    "Сервер, token зөв байна. OpenAI хариултыг чат илгээх үед шалгана."
+                                else "Энэ хаяг тохирох AI сервер биш байна."
+                            }
+                            401, 403 -> "Access token буруу эсвэл зөвшөөрөлгүй байна."
+                            404 -> "Серверийн хаяг буруу эсвэл сервер шинэчлэгдээгүй байна."
+                            429 -> "Хүсэлт хэт олон байна. Дараа дахин шалгана уу."
+                            503 -> "Серверийн OpenAI тохиргоо дутуу байна."
+                            else -> "Серверийн холболт амжилтгүй."
+                        }
+                    } finally { connection.disconnect() }
+                } catch (_: Exception) {
+                    "Сервертэй холбогдож чадсангүй. Хаяг болон интернэтээ шалгана уу."
+                }
+                runOnUiThread {
+                    if (settings.isShowing) {
+                        probe.isEnabled = true; server.isEnabled = true; token.isEnabled = true
+                        settings.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                        probeStatus.text = message
+                    }
+                }
+            }.start()
         }
         settings.show()
     }

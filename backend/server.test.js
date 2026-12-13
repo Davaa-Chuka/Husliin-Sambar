@@ -45,4 +45,17 @@ test("Wish chat HTTP contract (mock OpenAI)", async (t) => {
   await t.test("upstream failure reported", async () => {
     upstreamStatus=503; assert.equal((await ask(valid)).status,502);
   });
+  await t.test("authenticated status does not consume an OpenAI request", async () => {
+    const before = upstreamCalls;
+    const r = await nativeFetch(url + "/v1/wishes/status", {headers:{Authorization:"Bearer " + process.env.APP_ACCESS_TOKEN}});
+    assert.equal(r.status,200);
+    assert.deepEqual(await r.json(),{ok:true,service:"husliin-sambar-wish-chat",apiConfigured:true});
+    assert.equal(upstreamCalls,before);
+  });
+  await t.test("status rejects unauthorized requests", async () => {
+    const before = upstreamCalls;
+    const r = await nativeFetch(url + "/v1/wishes/status", {headers:{Authorization:"Bearer wrong","X-Forwarded-For":"192.0.2.10"}});
+    assert.equal(r.status,401);
+    assert.equal(upstreamCalls,before);
+  });
 });
