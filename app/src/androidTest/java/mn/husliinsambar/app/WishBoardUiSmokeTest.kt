@@ -144,6 +144,14 @@ class WishBoardUiSmokeTest {
                 assertTrue(candidate!!.performClick())
             }
             assertTrue("AI dialog did not open", device.wait(Until.hasObject(By.text("Хүслийн AI зөвлөх")), 10000))
+            val settings = device.wait(Until.findObject(By.textContains("AI тохиргоо")), 10000)
+            assertNotNull("Separate settings missing", settings)
+            settings!!.click()
+            assertTrue(device.wait(Until.hasObject(By.text("AI холболтын тохиргоо")), 10000))
+            assertTrue(device.wait(Until.hasObject(By.textContains("HTTPS серверийн хаяг")), 10000))
+            device.findObject(By.text("Болих")).click()
+            assertTrue(device.wait(Until.hasObject(By.text("Хүслийн AI зөвлөх")), 10000))
+            assertFalse(prefs.contains("wish_chat_server"))
             assertTrue("Send button absent", device.wait(Until.hasObject(By.text("Илгээх")), 10000) ||
                 device.wait(Until.hasObject(By.textContains("AI-д асуултаа бичнэ үү")), 3000))
             device.pressBack()

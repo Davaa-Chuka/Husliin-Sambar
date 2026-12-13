@@ -25,6 +25,9 @@ class MainActivity : Activity() {
     private lateinit var primaryActionsRow: LinearLayout
     private lateinit var backupRow: LinearLayout
     private var tab = 0
+    // Keep credentials in memory only, bound to the server selected by the user.
+    private var chatSessionEndpoint = ""
+    private var chatSessionToken = ""
     private val navigationButtons = mutableListOf<Pair<Int, Button>>()
     private var filter = "Бүгд"
     private var declarationDraft = ""
@@ -1357,12 +1360,73 @@ class MainActivity : Activity() {
     }
 
 
+    private fun validWishChatEndpoint(endpoint: String): Boolean {
+        val uri = try { java.net.URI(endpoint) } catch (_: Exception) { return false }
+        return uri.scheme == "https" && !uri.host.isNullOrBlank() &&
+            uri.userInfo == null && uri.query == null && uri.fragment == null
+    }
+
+    private fun showWishChatSettings(onSaved: () -> Unit) {
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 12, 20, 12) }
+        val server = EditText(this).apply {
+            hint = "HTTPS серверийн хаяг"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+            setText(prefs.getString("wish_chat_server", ""))
+            styleWishField(this)
+        }
+        val token = EditText(this).apply {
+            hint = "Серверийн access token"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            styleWishField(this)
+        }
+        form.addView(TextView(this).apply {
+            text = "AI серверийн хаяг болон access token-оо оруулна уу. OpenAI API түлхүүрийг энд оруулахгүй. Хаяг хадгалагдана, token зөвхөн апп ажиллаж байх хугацаанд санагдана."
+            textSize = 13f; setTextColor(0xFFD4E8DD.toInt()); setPadding(0,0,0,12)
+        })
+        form.addView(server); form.addView(token)
+        val settings = AlertDialog.Builder(this).setTitle("AI холболтын тохиргоо")
+            .setView(ScrollView(this).apply { addView(form) })
+            .setNegativeButton("Болих", null)
+            .setNeutralButton("Холболт салгах") { _, _ ->
+                chatSessionEndpoint = ""; chatSessionToken = ""; onSaved()
+            }
+            .setPositiveButton("Хадгалах", null).create()
+        settings.setOnShowListener {
+            settings.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val endpoint = server.text.toString().trim().trimEnd('/')
+                val secret = token.text.toString().trim()
+                if (!validWishChatEndpoint(endpoint)) {
+                    server.error = "Зөв HTTPS хаяг оруулна уу."
+                    return@setOnClickListener
+                }
+                if (secret.isBlank() || secret.any { it.isWhitespace() }) {
+                    token.error = "Серверийн access token оруулна уу."
+                    return@setOnClickListener
+                }
+                prefs.edit().putString("wish_chat_server", endpoint).apply()
+                chatSessionEndpoint = endpoint
+                chatSessionToken = secret
+                onSaved()
+                settings.dismiss()
+            }
+        }
+        settings.show()
+    }
+
     private fun openWishConversation(wishId: Long, fields: Map<String, EditText>) {
         val key = "wish_chat_" + wishId.toString()
         val history = try { org.json.JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 12, 20, 12) }
-        val server = EditText(this).apply { hint = "HTTPS серверийн хаяг"; setText(prefs.getString("wish_chat_server", "")); styleWishField(this) }
-        val token = EditText(this).apply { hint = "Серверийн access token"; inputType = 129; styleWishField(this) }
+        val settingsButton = Button(this).apply { text = "⚙ AI тохиргоо"; styleDarkButton(this) }
+        val connectionStatus = TextView(this).apply { textSize = 12f; setTextColor(0xFFD4E8DD.toInt()) }
+        fun refreshConnection() {
+            connectionStatus.text = if (chatSessionToken.isNotBlank() && validWishChatEndpoint(chatSessionEndpoint))
+                "Тохиргоо бэлэн • Холболтыг илгээх үед шалгана" else "AI холболт тохируулаагүй"
+        }
+        settingsButton.setOnClickListener { showWishChatSettings { refreshConnection() } }
+        refreshConnection()
         val transcript = TextView(this).apply { setTextColor(green); textSize = 15f }
         val scroll = ScrollView(this).apply { addView(transcript) }
         val input = EditText(this).apply { hint = "AI-д асуултаа бичнэ үү"; styleWishField(this) }
@@ -1379,21 +1443,23 @@ class MainActivity : Activity() {
             }
             scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
         }
-        layout.addView(server); layout.addView(token); layout.addView(disclosure)
+        layout.addView(settingsButton); layout.addView(connectionStatus); layout.addView(disclosure)
         layout.addView(scroll, LinearLayout.LayoutParams(-1, (180 * resources.displayMetrics.density).toInt()))
         layout.addView(input); layout.addView(status); layout.addView(send)
         val dialog = AlertDialog.Builder(this).setTitle("Хүслийн AI зөвлөх").setView(ScrollView(this).apply { addView(layout) }).setNegativeButton("Хаах", null).create()
         refresh()
         send.setOnClickListener {
-            val endpoint = server.text.toString().trim().trimEnd('/')
-            val secret = token.text.toString().trim()
+            val endpoint = chatSessionEndpoint
+            val secret = chatSessionToken
             val question = input.text.toString().trim()
-            val endpointUri = try { java.net.URI(endpoint) } catch (_: Exception) { null }
-            if (endpointUri?.scheme != "https" || endpointUri.host.isNullOrBlank() || endpointUri.userInfo != null || endpointUri.query != null || endpointUri.fragment != null || secret.isBlank() || question.isBlank()) {
-                Toast.makeText(this, "HTTPS хаяг, token, асуултаа оруулна уу.", Toast.LENGTH_SHORT).show()
+            if (!validWishChatEndpoint(endpoint) || secret.isBlank()) {
+                showWishChatSettings { refreshConnection() }
                 return@setOnClickListener
             }
-            prefs.edit().putString("wish_chat_server", endpoint).apply()
+            if (question.isBlank()) {
+                input.error = "Асуултаа бичнэ үү."
+                return@setOnClickListener
+            }
             val context = fields.entries.joinToString("\n") { it.key + ": " + it.value.text.toString() }
             if (question.length > 6000) {
                 input.error = "Асуулт 6000 тэмдэгтээс хэтрэхгүй байна."
@@ -1417,6 +1483,7 @@ class MainActivity : Activity() {
             send.isEnabled = false
             status.text = "AI хариулж байна…"
             input.isEnabled = false
+            settingsButton.isEnabled = false
             dialog.setCancelable(false)
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
             Thread {
@@ -1442,6 +1509,7 @@ class MainActivity : Activity() {
                         if (dialog.isShowing) {
                             input.setText(""); refresh(); send.isEnabled = true
                             input.isEnabled = true
+                            settingsButton.isEnabled = true
                             status.text = "Хариулт ирлээ."
                             dialog.setCancelable(true)
                             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = true
@@ -1475,6 +1543,7 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         send.isEnabled = true
                         input.isEnabled = true
+                        settingsButton.isEnabled = true
                         status.text = "Холболт амжилтгүй. Серверийн хаяг, token болон интернетээ шалгана уу."
                         dialog.setCancelable(true)
                         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = true
