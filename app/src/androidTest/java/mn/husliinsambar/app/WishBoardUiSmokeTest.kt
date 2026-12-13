@@ -360,6 +360,25 @@ class WishBoardUiSmokeTest {
     }
 
     @Test
+    fun alarmPermissionsPanelReportsThreeCapabilities() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val method = MainActivity::class.java.getDeclaredMethod("showAlarms").apply { isAccessible = true }
+                method.invoke(activity)
+            }
+            val button = device.wait(Until.findObject(By.text("Зөвшөөрөл")), 10000)
+            assertNotNull("Alarm permissions entry missing", button)
+            button!!.click()
+            assertTrue(device.wait(Until.hasObject(By.text("Сэрүүлгийн зөвшөөрөл")), 10000))
+            assertTrue(device.wait(Until.hasObject(By.textContains("Мэдэгдэл:")), 10000))
+            assertTrue(device.wait(Until.hasObject(By.textContains("Яг цагийн сэрүүлэг:")), 10000))
+            assertTrue(device.wait(Until.hasObject(By.textContains("Түгжээтэй дэлгэц:")), 10000))
+            assertTrue(device.wait(Until.hasObject(By.textContains("Бодит ажиллагааг утсан дээр")), 10000))
+            device.pressBack()
+        }
+    }
+
+    @Test
     fun editedWishRelinksOnlyItsExistingAlarm() {
         val alarm = JSONObject().put("id", 77).put("wish", "UI TEST WISH")
             .put("hour", 9).put("minute", 15).put("enabled", false)

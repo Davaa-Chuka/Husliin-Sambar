@@ -2315,10 +2315,63 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun openAlarmPermissionSettings(action: String) {
+        try {
+            val target = Intent(action).apply {
+                if (action == android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                else data = android.net.Uri.parse("package:$packageName")
+            }
+            startActivity(target)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Утасны Тохиргоо хэсгээс аппын зөвшөөрлийг нээнэ үү.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun showAlarmPermissionStatus() {
+        val notifications = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+        val notificationAllowed = notifications.areNotificationsEnabled()
+        val channelAllowed = android.os.Build.VERSION.SDK_INT < 26 ||
+            notifications.getNotificationChannel("wish_alarm")?.importance != android.app.NotificationManager.IMPORTANCE_NONE
+        val exactAllowed = android.os.Build.VERSION.SDK_INT < 31 || alarmManager.canScheduleExactAlarms()
+        val fullScreenAllowed = android.os.Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18,10,18,14) }
+        fun addPermission(label: String, enabled: Boolean, settingsAction: String) {
+            panel.addView(TextView(this).apply {
+                text = label + ": " + if (enabled) "Зөвшөөрсөн" else "Тохируулах шаардлагатай"
+                textSize = 15f
+                setTextColor(if (enabled) 0xFF78CBA5.toInt() else 0xFFFFCC70.toInt())
+                setPadding(0,8,0,8)
+            })
+            if (!enabled) panel.addView(Button(this).apply {
+                text = label + " тохируулах"
+                styleGoldButton(this)
+                setOnClickListener { openAlarmPermissionSettings(settingsAction) }
+            }, LinearLayout.LayoutParams(-1,-2))
+        }
+        addPermission("Мэдэгдэл", notificationAllowed && channelAllowed, android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        addPermission("Яг цагийн сэрүүлэг", exactAllowed, android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+        addPermission("Түгжээтэй дэлгэц", fullScreenAllowed, android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+        panel.addView(TextView(this).apply {
+            text = "Энэ нь зөвшөөрлийн төлөвийн шалгалт юм. Утасны батарей хэмнэлт, Бүү саад бол горим болон үйлдвэрлэгчийн тохиргооноос сэрүүлэг хамаарч болно. Бодит ажиллагааг утсан дээр туршина уу."
+            textSize = 12f; setTextColor(muted); setPadding(0,12,0,4)
+        })
+        AlertDialog.Builder(this).setTitle("Сэрүүлгийн зөвшөөрөл")
+            .setView(ScrollView(this).apply { addView(panel) })
+            .setNeutralButton("Дахин шалгах") { _, _ -> showAlarmPermissionStatus() }
+            .setPositiveButton("Хаах",null).show()
+    }
+
     private fun chooseAlarm() {
         val wishes = load()
         if (wishes.isEmpty()) { editWish(null); return }
-        AlertDialog.Builder(this).setTitle("Сэрүүлэгт холбох хүслээ сонго").setItems(wishes.map { it.title }.toTypedArray()) { _,i -> scheduleFor(wishes[i].title,null) }.setNeutralButton("Сэрүүлгүүд") { _,_ -> showAlarms() }.show()
+        AlertDialog.Builder(this).setTitle("Сэрүүлэгт холбох хүслээ сонго").setItems(wishes.map { it.title }.toTypedArray()) { _,i -> scheduleFor(wishes[i].title,null) }.setNeutralButton("Сэрүүлгүүд") { _,_ -> showAlarms() }.setPositiveButton("Зөвшөөрөл") { _,_ -> showAlarmPermissionStatus() }.show()
     }
     private fun scheduleFor(wish: String, existing: WishAlarm?) {
         AlertDialog.Builder(this).setTitle("Сэрүүлгийн давтамж")
@@ -2389,7 +2442,7 @@ class MainActivity : Activity() {
     }
     private fun showAlarms() {
         val alarms=getAlarms()
-        if(alarms.isEmpty()) { AlertDialog.Builder(this).setMessage("Одоогоор сэрүүлэг тохируулаагүй байна.").setPositiveButton("Шинэ сэрүүлэг") { _,_ -> chooseAlarm() }.setNegativeButton("Хаах",null).show(); return }
+        if(alarms.isEmpty()) { AlertDialog.Builder(this).setMessage("Одоогоор сэрүүлэг тохируулаагүй байна.").setPositiveButton("Шинэ сэрүүлэг") { _,_ -> chooseAlarm() }.setNeutralButton("Зөвшөөрөл") { _,_ -> showAlarmPermissionStatus() }.setNegativeButton("Хаах",null).show(); return }
         val labels=alarms.map { a -> "${if(a.enabled) "●" else "○"}  ${if(a.hourly) "Цаг бүр :${String.format("%02d",a.minute)}" else String.format("%02d:%02d",a.hour,a.minute)}  •  ${a.wish}  •  ${if(a.hourly) "24 цаг давтана" else if(a.repeatDays.isEmpty()) "Нэг удаа" else "Давтана"}" }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Миний сэрүүлгүүд").setItems(labels) { _,i ->
             val a=alarms[i]
@@ -2400,7 +2453,7 @@ class MainActivity : Activity() {
                     2 -> { val am=getSystemService(ALARM_SERVICE) as AlarmManager; val pi=PendingIntent.getBroadcast(this,a.id,Intent(this,AlarmReceiver::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE); am.cancel(pi); saveAlarms(alarms.filterNot{it.id==a.id}); showAlarms() }
                 }
             }.show()
-        }.setPositiveButton("＋ Шинэ сэрүүлэг") { _,_ -> chooseAlarm() }.setNegativeButton("Хаах",null).show()
+        }.setPositiveButton("＋ Шинэ сэрүүлэг") { _,_ -> chooseAlarm() }.setNeutralButton("Зөвшөөрөл") { _,_ -> showAlarmPermissionStatus() }.setNegativeButton("Хаах",null).show()
     }
 
 }
