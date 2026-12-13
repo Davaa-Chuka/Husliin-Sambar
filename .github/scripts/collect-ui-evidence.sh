@@ -12,7 +12,7 @@ grep -Eq 'OK \(1 test\)' ui-screens/instrumentation.txt
 if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|shortMsg=' ui-screens/instrumentation.txt; then
   exit 1
 fi
-for name in mobile-home desktop-home desktop-search; do
+for name in mobile-home mobile-wishes mobile-search; do
   adb exec-out run-as mn.husliinsambar.app cat "files/ui-screens/$name.png" > "ui-screens/$name.png"
   test -s "ui-screens/$name.png"
 done
@@ -21,7 +21,7 @@ from pathlib import Path
 import struct
 import hashlib
 hashes = set()
-for name in ("mobile-home", "desktop-home", "desktop-search"):
+for name in ("mobile-home", "mobile-wishes", "mobile-search"):
     p = Path("ui-screens") / (name + ".png")
     raw = p.read_bytes()
     assert raw[:8] == b"\x89PNG\r\n\x1a\n", f"Invalid PNG: {p}"

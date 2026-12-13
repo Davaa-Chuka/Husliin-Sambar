@@ -30,7 +30,7 @@ class WishBoardUiSmokeTest {
             .put("category", "Бусад").put("timeline", "Тест").put("feeling", "Тест")
             .put("actionSteps", JSONArray(listOf("TEST STEP ONE", "TEST STEP TWO")))
             .put("completedSteps", JSONArray())
-        assertTrue(prefs.edit().clear().putBoolean("desktop_mode", false)
+        assertTrue(prefs.edit().clear()
             .putString("wishes_json", JSONArray().put(wish).toString()).commit())
     }
 
@@ -93,24 +93,14 @@ class WishBoardUiSmokeTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             captureScreen("mobile-home", "МИНИЙ ХҮСЭЛ")
             scenario.onActivity { activity ->
-                clickButton(activity, "DESKTOP")
-                assertLabel(activity, "МИНИЙ САМБАР")
-            }
-            captureScreen("desktop-home", "МИНИЙ САМБАР", "mobile-home")
-            scenario.onActivity { activity ->
-                val buttons = descendants(activity.window.decorView).filterIsInstance<Button>().toList()
-                val aiNav = buttons.first { it.text.toString() == "✧ AI" }
-                val bounds = android.graphics.Rect()
-                assertTrue("Desktop AI navigation clipped", aiNav.getGlobalVisibleRect(bounds))
-                assertEquals("Desktop AI navigation not fully visible", aiNav.width, bounds.width())
-                assertTrue(buttons.first { it.text.toString() == "⌂ Нүүр" }.isSelected)
-            }
-            scenario.onActivity { activity ->
-                clickButton(activity, "Бүх хүсэл")
+                clickButton(activity, "Хүслүүд")
                 assertLabel(activity, "БҮХ ХҮСЭЛ")
                 assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>()
-                    .first { it.text.toString() == "♡ Хүсэл" }.isSelected)
+                    .first { it.text.toString() == "♡  Хүслүүд" }.isSelected)
                 assertLabel(activity, "SECOND TEST WISH")
+            }
+            captureScreen("mobile-wishes", "БҮХ ХҮСЭЛ", "mobile-home")
+            scenario.onActivity { activity ->
                 val search = descendants(activity.window.decorView).filterIsInstance<android.widget.EditText>()
                     .first { it.hint.toString().contains("Хүслээ хайх") }
                 assertEquals(View.VISIBLE, search.visibility)
@@ -119,37 +109,39 @@ class WishBoardUiSmokeTest {
                 assertFalse(descendants(activity.window.decorView).filterIsInstance<TextView>()
                     .any { it.text.toString().contains("UI TEST WISH") })
             }
-            captureScreen("desktop-search", "SECOND TEST WISH", "desktop-home")
+            captureScreen("mobile-search", "SECOND TEST WISH", "mobile-wishes")
         }
     }
 
     @Test
-    fun switchDesktopMobileAndRestoreMode() {
+    fun oldDesktopPreferenceMigratesWithoutChangingWishData() {
+        val oldWishes = prefs.getString("wishes_json", "")
+        assertTrue(prefs.edit().putBoolean("desktop_mode", true).commit())
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 assertLabel(activity, "ХҮСЛИЙН САМБАР")
-                assertLabel(activity, "UI TEST WISH")
-                clickButton(activity, "DESKTOP")
-                assertLabel(activity, "МИНИЙ САМБАР")
-                assertLabel(activity, "AI ҮЙЛДЛИЙН ЗӨВЛӨХ")
-            }
-            assertTrue(prefs.getBoolean("desktop_mode", false))
-            scenario.recreate()
-            scenario.onActivity { activity ->
-                assertLabel(activity, "МИНИЙ САМБАР")
-                clickButton(activity, "MOBILE")
                 assertLabel(activity, "МИНИЙ ХҮСЭЛ")
+                assertLabel(activity, "UI TEST WISH")
+                assertFalse(descendants(activity.window.decorView).filterIsInstance<Button>()
+                    .any { it.text.toString().contains("DESKTOP", true) || it.text.toString().contains("▣ MOBILE") })
             }
-            assertFalse(prefs.getBoolean("desktop_mode", true))
+            assertFalse(prefs.contains("desktop_mode"))
+            scenario.recreate()
+            scenario.onActivity { activity -> assertLabel(activity, "МИНИЙ ХҮСЭЛ") }
+            assertEquals(oldWishes, prefs.getString("wishes_json", ""))
         }
     }
 
     @Test
-    fun desktopAiOpensConversationForSelectedWish() {
+    fun mobileAiOpensConversationForSelectedWish() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                clickButton(activity, "DESKTOP")
-                clickButton(activity, "AI зөвлөх нээх")
+                val label = descendants(activity.window.decorView).filterIsInstance<TextView>()
+                    .first { it.text.toString().contains("AI ҮЙЛДЛИЙН ЗӨВЛӨХ") }
+                var candidate: View? = label
+                while (candidate != null && !candidate.isClickable) candidate = candidate.parent as? View
+                assertNotNull("AI card not clickable", candidate)
+                assertTrue(candidate!!.performClick())
             }
             assertTrue("AI dialog did not open", device.wait(Until.hasObject(By.text("Хүслийн AI зөвлөх")), 10000))
             assertTrue("Send button absent", device.wait(Until.hasObject(By.text("Илгээх")), 10000) ||
@@ -165,8 +157,7 @@ class WishBoardUiSmokeTest {
     fun actionPlanCheckboxPersistsProgress() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                clickButton(activity, "DESKTOP")
-                clickButton(activity, "Бүх алхмыг удирдах")
+                clickButton(activity, "Бүх алхмыг нээх")
             }
             val step = device.wait(Until.findObject(By.textContains("TEST STEP ONE")), 10000)
             assertNotNull("Action step missing", step)
