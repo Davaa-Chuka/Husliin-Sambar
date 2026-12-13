@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private lateinit var primaryActionsRow: LinearLayout
     private lateinit var backupRow: LinearLayout
     private var tab = 0
+    private val navigationButtons = mutableListOf<Pair<Int, Button>>()
     // Автомат горим: дэлгэцийн өргөн 720dp-ээс их бол desktop layout; хэрэглэгч гараар сольж болно.
     private var desktopMode = false
     private var filter = "Бүгд"
@@ -304,19 +305,24 @@ class MainActivity : Activity() {
             listOf("⌂ Нүүр", "♡ Хүсэл", "☑ Төлөв", "▥ Ахиц", "▤ Хичээл", "✧ AI")
         else
             listOf("⌂  Нүүр", "♡  Хүслүүд", "☑  Төлөвлөгөө", "▥  Ахиц", "▤  Хичээл", "✧  AI зөвлөх")
+        navigationButtons.clear()
         menuLabels.forEachIndexed { i, label ->
             val targetTab = when (i) { 0 -> 0; 1 -> 6; 2 -> 1; 3 -> 3; 4 -> 2; else -> 5 }
             val b = Button(this).apply {
                 text = label
                 styleDarkButton(this)
-                textSize = if (desktop) 9f else 12f
-                if ((i == 0 && tab == 0) || (i == 1 && tab == 6) || (i == 2 && tab == 1) || (i == 3 && tab == 3) || (i == 4 && tab == 2) || (i == 5 && tab == 5)) styleGoldButton(this)
                 setOnClickListener { tab = targetTab; render() }
             }
-            tabs.addView(b, LinearLayout.LayoutParams(if (desktop) 0 else -2, dp(if (desktop) 42 else 54), if (desktop) 1f else 0f).apply { setMargins(dp(2), dp(1), dp(2), dp(4)) })
+            navigationButtons.add(targetTab to b)
+            tabs.addView(b, LinearLayout.LayoutParams(if (desktop) 0 else -2, dp(if (desktop) 42 else 54), if (desktop) 1f else 0f).apply { setMargins(dp(if (desktop) 1 else 2), dp(1), dp(if (desktop) 1 else 2), dp(4)) })
         }
-        tabScroll.addView(tabs, android.view.ViewGroup.LayoutParams(-1, -2))
-        addChrome(tabScroll, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(if (desktop) 2 else 6)) })
+        // The desktop bar must be measured against the actual screen width, not an unbounded horizontal scroll.
+        if (desktop) {
+            addChrome(tabs, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(2)) })
+        } else {
+            tabScroll.addView(tabs, android.view.ViewGroup.LayoutParams(-1, -2))
+            addChrome(tabScroll, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(6)) })
+        }
 
         search = EditText(this).apply {
             hint = "Хүслээ хайх…"
@@ -368,6 +374,17 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
+        navigationButtons.forEach { (target, button) ->
+            if (target == tab) styleGoldButton(button) else styleDarkButton(button)
+            button.isSelected = target == tab
+            button.textSize = if (desktopMode) 10f else if (target == tab) 13f else 12f
+            if (desktopMode) {
+                button.minWidth = 0
+                button.minimumWidth = 0
+                button.setPadding(2, 2, 2, 2)
+                button.maxLines = 2
+            }
+        }
         search.visibility = if (tab == 1 || tab == 6) View.VISIBLE else View.GONE
         primaryActionsRow.visibility = if (tab == 0) View.GONE else View.VISIBLE
         backupRow.visibility = if (tab == 0) View.GONE else View.VISIBLE
@@ -874,7 +891,7 @@ class MainActivity : Activity() {
         }
 
 
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; gravity = Gravity.TOP }
         actions.addView(Button(this).apply { text = "＋ Хүсэл нэмэх"; styleGoldButton(this); setOnClickListener { editWish(null) } },
             LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, 3, 0) })
         actions.addView(Button(this).apply { text = "◷ Сэрүүлэг"; styleDarkButton(this); setOnClickListener { scheduleFor(w.title, null) } },
@@ -1235,7 +1252,16 @@ class MainActivity : Activity() {
             })
         }
         val filters = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
-        listOf("Бүгд","Хүлээгдэж буй","Биелсэн").forEach { f -> filters.addView(Button(this).apply { text=f; textSize=10f; setOnClickListener { filter=f; renderList() } }, LinearLayout.LayoutParams(0,-2,1f)) }
+        listOf("Бүгд","Хүлээгдэж буй","Биелсэн").forEach { f ->
+            filters.addView(Button(this).apply {
+                text=f
+                if (filter == f) styleGoldButton(this) else styleDarkButton(this)
+                textSize=11f
+                isSelected = filter == f
+                minWidth = 0; minimumWidth = 0
+                setOnClickListener { filter=f; renderList() }
+            }, LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(2,2,2,6) })
+        }
         list.addView(filters)
         if (items.isEmpty()) {
             list.addView(TextView(this).apply {

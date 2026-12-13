@@ -98,8 +98,18 @@ class WishBoardUiSmokeTest {
             }
             captureScreen("desktop-home", "МИНИЙ САМБАР", "mobile-home")
             scenario.onActivity { activity ->
+                val buttons = descendants(activity.window.decorView).filterIsInstance<Button>().toList()
+                val aiNav = buttons.first { it.text.toString() == "✧ AI" }
+                val bounds = android.graphics.Rect()
+                assertTrue("Desktop AI navigation clipped", aiNav.getGlobalVisibleRect(bounds))
+                assertEquals("Desktop AI navigation not fully visible", aiNav.width, bounds.width())
+                assertTrue(buttons.first { it.text.toString() == "⌂ Нүүр" }.isSelected)
+            }
+            scenario.onActivity { activity ->
                 clickButton(activity, "Бүх хүсэл")
                 assertLabel(activity, "БҮХ ХҮСЭЛ")
+                assertTrue(descendants(activity.window.decorView).filterIsInstance<Button>()
+                    .first { it.text.toString() == "♡ Хүсэл" }.isSelected)
                 assertLabel(activity, "SECOND TEST WISH")
                 val search = descendants(activity.window.decorView).filterIsInstance<android.widget.EditText>()
                     .first { it.hint.toString().contains("Хүслээ хайх") }
