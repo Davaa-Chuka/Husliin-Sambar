@@ -184,6 +184,30 @@ class WishBoardUiSmokeTest {
     }
 
     @Test
+    fun lessonReadStatusCanBeSavedAndUndone() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                clickButton(activity, "Хичээл")
+                assertLabel(activity, "0/16")
+                val detail = MainActivity::class.java.getDeclaredMethod("showLessonDetail", Int::class.javaPrimitiveType!!).apply { isAccessible = true }
+                detail.invoke(activity, 0)
+            }
+            val mark = device.wait(Until.findObject(By.text("Уншсан гэж тэмдэглэх")), 10000)
+            assertNotNull("Read toggle missing", mark)
+            mark!!.click()
+            instrumentation.waitForIdleSync()
+            assertTrue(prefs.getStringSet("read_lessons", emptySet())!!.contains("0"))
+            val undo = device.wait(Until.findObject(By.textContains("Уншсан • Буцаах")), 10000)
+            assertNotNull("Undo read toggle missing", undo)
+            undo!!.click()
+            instrumentation.waitForIdleSync()
+            assertFalse(prefs.getStringSet("read_lessons", emptySet())!!.contains("0"))
+            device.pressBack()
+            scenario.onActivity { activity -> assertLabel(activity, "0/16") }
+        }
+    }
+
+    @Test
     fun actionPlanCheckboxPersistsProgress() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->

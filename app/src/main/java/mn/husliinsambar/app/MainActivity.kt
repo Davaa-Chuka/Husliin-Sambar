@@ -1338,6 +1338,25 @@ class MainActivity : Activity() {
             text=lesson.first
             textSize=23f; typeface=Typeface.create("serif", Typeface.BOLD); setTextColor(0xFFFFDFA0.toInt()); setPadding(0,8,0,16)
         })
+        val readToggle = Button(this).apply {
+            isAllCaps = false
+            fun refreshReadState() {
+                val read = index.toString() in readLessons
+                text = if (read) "✓ Уншсан • Буцаах" else "Уншсан гэж тэмдэглэх"
+                if (read) styleDarkButton(this) else styleGoldButton(this)
+            }
+            refreshReadState()
+            setOnClickListener {
+                val updated = readLessons.toMutableSet()
+                val key = index.toString()
+                if (!updated.add(key)) updated.remove(key)
+                if (prefs.edit().putStringSet("read_lessons", updated).commit()) {
+                    refreshReadState()
+                    if (tab == 2) renderList()
+                } else Toast.makeText(this@MainActivity, "Уншсан төлөвийг хадгалж чадсангүй.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        content.addView(readToggle, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 10) })
         content.addView(TextView(this).apply {
             text=lessonDetails[index]
             textSize=16f; setTextColor(0xFFF0ECFA.toInt()); setLineSpacing(7f,1.1f); setPadding(12,14,12,14)
@@ -1737,8 +1756,9 @@ class MainActivity : Activity() {
                 if (editingImageUris.isEmpty()) Toast.makeText(this@MainActivity, "Хасах зураг алга байна.", Toast.LENGTH_SHORT).show()
                 else AlertDialog.Builder(this@MainActivity).setTitle("Хасах зургаа сонгоно уу")
                     .setItems(editingImageUris.mapIndexed { index, _ -> "${index + 1}. Зураг" }.toTypedArray()) { _, which ->
-                        val removed = editingImageUris.removeAt(which)
-                        try { contentResolver.releasePersistableUriPermission(android.net.Uri.parse(removed), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                        // Editing is a draft. Do not revoke a URI grant that the saved wish or another
+                        // wish may still use, including when the user cancels this edit.
+                        editingImageUris.removeAt(which)
                         imageStatusView?.text = "📷  ХҮСЛИЙН ЗУРАГ: ${editingImageUris.size}/5"
                         renderEditingImagePreviews()
                     }.setNegativeButton("Болих", null).show()
