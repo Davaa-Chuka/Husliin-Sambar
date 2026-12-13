@@ -91,20 +91,14 @@ class AlarmReceiver : BroadcastReceiver() {
   // Buttons above dismiss/open only this notice; they do not change saved alarm settings.
   if (saved != null && saved.optBoolean("enabled", true)) {
    val repeat = saved.optJSONArray("repeatDays")
-   if (repeat == null || repeat.length() == 0) {
+   val hourly = saved.optBoolean("hourly", false)
+   if (!hourly && (repeat == null || repeat.length() == 0)) {
     saved.put("enabled", false)
     for (i in 0 until alarms.length()) if (alarms.optJSONObject(i)?.optInt("id") == alarmId) { alarms.put(i, saved); break }
     prefs.edit().putString("alarms_json", alarms.toString()).apply()
    } else {
-    val days = (0 until repeat.length()).map { repeat.optInt(it) }
-    val calendar = Calendar.getInstance().apply {
-     set(Calendar.HOUR_OF_DAY, saved.optInt("hour")); set(Calendar.MINUTE, saved.optInt("minute"))
-     set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }
-    for (offset in 1..7) {
-     val test = (calendar.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) }
-     if (test.get(Calendar.DAY_OF_WEEK) in days) { calendar.timeInMillis = test.timeInMillis; break }
-    }
+    val days = (0 until (repeat?.length() ?: 0)).mapNotNull { repeat?.optInt(it) }
+    val calendar = AlarmSchedule.next(Calendar.getInstance(), saved.optInt("hour"), saved.optInt("minute"), days, hourly)
     val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val nextIntent = Intent(context, AlarmReceiver::class.java).putExtra("wish", wish)
      .putExtra("gratitude", saved.optString("gratitude")).putExtra("alarmId", alarmId)

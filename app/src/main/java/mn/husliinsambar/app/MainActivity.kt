@@ -2020,6 +2020,7 @@ class MainActivity : Activity() {
                             require(alarmId > 0 && alarmIds.add(alarmId) && alarm.optInt("hour", -1) in 0..23 && alarm.optInt("minute", -1) in 0..59) {
                                 "Сэрүүлгийн дугаар давхардсан эсвэл цаг буруу байна."
                             }
+                            require(!alarm.has("hourly") || alarm.opt("hourly") is Boolean) { "Сэрүүлгийн давтамж буруу байна." }
                             val repeatDays = alarm.optJSONArray("repeatDays")
                             if (repeatDays != null) {
                                 val days = (0 until repeatDays.length()).map { repeatDays.optInt(it, -1) }
@@ -2219,7 +2220,7 @@ class MainActivity : Activity() {
                         o.optInt("minute"), o.optBoolean("enabled", true),
                         (0 until (o.optJSONArray("repeatDays")?.length() ?: 0))
                             .mapNotNull { o.optJSONArray("repeatDays")?.optInt(it) },
-                        o.optString("gratitude")
+                        o.optString("gratitude"), o.optBoolean("hourly", false)
                     ),
                     requestPermissionIfNeeded = false
                 )
@@ -2248,7 +2249,7 @@ class MainActivity : Activity() {
                             o.optInt("minute"), o.optBoolean("enabled", true),
                             (0 until (o.optJSONArray("repeatDays")?.length() ?: 0))
                                 .mapNotNull { o.optJSONArray("repeatDays")?.optInt(it) },
-                            o.optString("gratitude")
+                            o.optString("gratitude"), o.optBoolean("hourly", false)
                         )
                     )
                 }
@@ -2262,41 +2263,26 @@ class MainActivity : Activity() {
         }
     }
 
-    data class WishAlarm(val id: Int, val wish: String, val hour: Int, val minute: Int, val enabled: Boolean, val repeatDays: List<Int> = emptyList(), val gratitude: String = "")
+    data class WishAlarm(val id: Int, val wish: String, val hour: Int, val minute: Int, val enabled: Boolean, val repeatDays: List<Int> = emptyList(), val gratitude: String = "", val hourly: Boolean = false)
     private fun getAlarms(): MutableList<WishAlarm> {
         val arr = JSONArray(prefs.getString("alarms_json", "[]"))
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
-            WishAlarm(o.optInt("id"), o.optString("wish"), o.optInt("hour"), o.optInt("minute"), o.optBoolean("enabled", true), (0 until (o.optJSONArray("repeatDays")?.length() ?: 0)).mapNotNull { j -> o.optJSONArray("repeatDays")?.optInt(j) }, o.optString("gratitude"))
+            WishAlarm(o.optInt("id"), o.optString("wish"), o.optInt("hour"), o.optInt("minute"), o.optBoolean("enabled", true), (0 until (o.optJSONArray("repeatDays")?.length() ?: 0)).mapNotNull { j -> o.optJSONArray("repeatDays")?.optInt(j) }, o.optString("gratitude"), o.optBoolean("hourly", false))
         }.toMutableList()
     }
     private fun saveAlarms(items: List<WishAlarm>) {
         val arr = JSONArray()
-        items.forEach { arr.put(JSONObject().put("id",it.id).put("wish",it.wish).put("hour",it.hour).put("minute",it.minute).put("enabled",it.enabled).put("repeatDays",JSONArray(it.repeatDays)).put("gratitude",it.gratitude)) }
+        items.forEach { arr.put(JSONObject().put("id",it.id).put("wish",it.wish).put("hour",it.hour).put("minute",it.minute).put("enabled",it.enabled).put("repeatDays",JSONArray(it.repeatDays)).put("gratitude",it.gratitude).put("hourly",it.hourly)) }
         prefs.edit().putString("alarms_json",arr.toString()).apply()
     }
-    private fun nextAlarmCalendar(hour: Int, minute: Int, days: List<Int>): java.util.Calendar {
-        val now = java.util.Calendar.getInstance()
-        val candidate = java.util.Calendar.getInstance().apply {
-            set(java.util.Calendar.HOUR_OF_DAY,hour); set(java.util.Calendar.MINUTE,minute); set(java.util.Calendar.SECOND,0); set(java.util.Calendar.MILLISECOND,0)
-        }
-        if (days.isEmpty()) {
-            if (candidate.timeInMillis <= now.timeInMillis) candidate.add(java.util.Calendar.DAY_OF_YEAR,1)
-            return candidate
-        }
-        for (offset in 0..7) {
-            val test = (candidate.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR,offset) }
-            if (test.get(java.util.Calendar.DAY_OF_WEEK) in days && test.timeInMillis > now.timeInMillis) return test
-        }
-        candidate.add(java.util.Calendar.DAY_OF_YEAR,7)
-        return candidate
-    }
+
     private fun applyAlarm(a: WishAlarm, requestPermissionIfNeeded: Boolean = true) {
         val am = getSystemService(ALARM_SERVICE) as AlarmManager
         val intent = Intent(this, AlarmReceiver::class.java).putExtra("wish",a.wish).putExtra("gratitude",a.gratitude).putExtra("alarmId",a.id)
         val pi = PendingIntent.getBroadcast(this,a.id,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         if (!a.enabled) { am.cancel(pi); pi.cancel(); return }
-        val c = nextAlarmCalendar(a.hour,a.minute,a.repeatDays)
+        val c = AlarmSchedule.next(java.util.Calendar.getInstance(), a.hour, a.minute, a.repeatDays, a.hourly)
 
         if (android.os.Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
             if (!requestPermissionIfNeeded) {
@@ -2335,6 +2321,37 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Сэрүүлэгт холбох хүслээ сонго").setItems(wishes.map { it.title }.toTypedArray()) { _,i -> scheduleFor(wishes[i].title,null) }.setNeutralButton("Сэрүүлгүүд") { _,_ -> showAlarms() }.show()
     }
     private fun scheduleFor(wish: String, existing: WishAlarm?) {
+        AlertDialog.Builder(this).setTitle("Сэрүүлгийн давтамж")
+            .setItems(arrayOf("Цаг, өдрөөр тохируулах", "Цаг тутам давтах (24 цаг)")) { _, choice ->
+                if (choice == 0) scheduleByTime(wish, existing) else scheduleHourly(wish, existing)
+            }.setNegativeButton("Болих", null).show()
+    }
+
+    private fun scheduleHourly(wish: String, existing: WishAlarm?) {
+        val minutes = android.widget.NumberPicker(this).apply {
+            minValue = 0; maxValue = 59
+            value = existing?.minute ?: 0
+            setFormatter { String.format("%02d", it) }
+        }
+        AlertDialog.Builder(this).setTitle("Цаг тутмын сэрүүлэг")
+            .setMessage("Цаг бүрийн хэдэн минутад дуугарахыг сонгоно уу. Шөнө ч давтана. Хүссэн үедээ түр унтрааж болно.")
+            .setView(minutes).setNegativeButton("Болих", null)
+            .setPositiveButton("Хадгалах") { _, _ ->
+                val alarms = getAlarms()
+                val gratitude = load().firstOrNull { it.title == wish }?.gratitude.orEmpty()
+                val id = existing?.id ?: generateSequence((System.currentTimeMillis()%Int.MAX_VALUE).toInt().coerceAtLeast(1)) { if (it == Int.MAX_VALUE) 1 else it + 1 }.first { candidate -> alarms.none { it.id == candidate } }
+                val item = WishAlarm(id,wish,0,minutes.value,true,emptyList(),gratitude,true)
+                if (existing == null) alarms.add(item) else {
+                    val ix = alarms.indexOfFirst { it.id == existing.id }
+                    if (ix >= 0) alarms[ix] = item
+                }
+                saveAlarms(alarms)
+                applyAlarm(item)
+                showAlarms()
+            }.show()
+    }
+
+    private fun scheduleByTime(wish: String, existing: WishAlarm?) {
         val now = java.util.Calendar.getInstance()
         val picker = TimePicker(this).apply {
             setIs24HourView(true)
@@ -2373,7 +2390,7 @@ class MainActivity : Activity() {
     private fun showAlarms() {
         val alarms=getAlarms()
         if(alarms.isEmpty()) { AlertDialog.Builder(this).setMessage("Одоогоор сэрүүлэг тохируулаагүй байна.").setPositiveButton("Шинэ сэрүүлэг") { _,_ -> chooseAlarm() }.setNegativeButton("Хаах",null).show(); return }
-        val labels=alarms.map { a -> "${if(a.enabled) "●" else "○"}  ${String.format("%02d:%02d",a.hour,a.minute)}  •  ${a.wish}  •  ${if(a.repeatDays.isEmpty()) "Нэг удаа" else "Давтана"}" }.toTypedArray()
+        val labels=alarms.map { a -> "${if(a.enabled) "●" else "○"}  ${if(a.hourly) "Цаг бүр :${String.format("%02d",a.minute)}" else String.format("%02d:%02d",a.hour,a.minute)}  •  ${a.wish}  •  ${if(a.hourly) "24 цаг давтана" else if(a.repeatDays.isEmpty()) "Нэг удаа" else "Давтана"}" }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Миний сэрүүлгүүд").setItems(labels) { _,i ->
             val a=alarms[i]
             AlertDialog.Builder(this).setTitle(a.wish).setItems(arrayOf(if(a.enabled) "Түр унтраах" else "Идэвхжүүлэх","Цагийг өөрчлөх","Устгах")) { _,action ->
