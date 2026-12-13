@@ -2337,6 +2337,36 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun scheduleTestAlarm(): Boolean {
+        val manager = getSystemService(ALARM_SERVICE) as AlarmManager
+        if (android.os.Build.VERSION.SDK_INT >= 31 && !manager.canScheduleExactAlarms()) {
+            Toast.makeText(this, "Эхлээд яг цагийн сэрүүлгийн зөвшөөрөл өгнө үү.", Toast.LENGTH_LONG).show()
+            return false
+        }
+        if (!androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled() ||
+            (android.os.Build.VERSION.SDK_INT >= 26 &&
+                (getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager)
+                    .getNotificationChannel("wish_alarm")?.importance == android.app.NotificationManager.IMPORTANCE_NONE)) {
+            Toast.makeText(this, "Эхлээд мэдэгдлийн зөвшөөрөл өгнө үү.", Toast.LENGTH_LONG).show()
+            return false
+        }
+        val wish = load().firstOrNull()
+        val intent = Intent(this, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_TEST)
+            .putExtra("alarmId", AlarmReceiver.TEST_ALARM_ID)
+            .putExtra("wish", wish?.title ?: "Туршилтын сэрүүлэг")
+        val pending = PendingIntent.getBroadcast(this, AlarmReceiver.TEST_ALARM_ID, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return try {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60000L, pending)
+            Toast.makeText(this, "Туршилтын сэрүүлгийг 1 минутын дараа тохирууллаа. Утсаа түгжээд шалгана уу.", Toast.LENGTH_LONG).show()
+            true
+        } catch (_: SecurityException) {
+            pending.cancel()
+            Toast.makeText(this, "Сэрүүлгийн зөвшөөрлийг дахин шалгана уу.", Toast.LENGTH_LONG).show()
+            false
+        }
+    }
+
     private fun showAlarmPermissionStatus() {
         val notifications = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
         val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
@@ -2365,6 +2395,15 @@ class MainActivity : Activity() {
         panel.addView(TextView(this).apply {
             text = "Энэ нь зөвшөөрлийн төлөвийн шалгалт юм. Утасны батарей хэмнэлт, Бүү саад бол горим болон үйлдвэрлэгчийн тохиргооноос сэрүүлэг хамаарч болно. Бодит ажиллагааг утсан дээр туршина уу."
             textSize = 12f; setTextColor(muted); setPadding(0,12,0,4)
+        })
+        panel.addView(Button(this).apply {
+            text = "1 минутын туршилтын сэрүүлэг"
+            styleGoldButton(this)
+            setOnClickListener { scheduleTestAlarm() }
+        }, LinearLayout.LayoutParams(-1,-2))
+        panel.addView(TextView(this).apply {
+            text = "Туршилт нь үндсэн сэрүүлгийн хуваарийг өөрчлөхгүй. Нэг удаа ажиллана."
+            textSize = 12f; setTextColor(muted)
         })
         AlertDialog.Builder(this).setTitle("Сэрүүлгийн зөвшөөрөл")
             .setView(ScrollView(this).apply { addView(panel) })

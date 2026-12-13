@@ -30,12 +30,14 @@ class AlarmReceiver : BroadcastReceiver() {
   }
 
   // The saved alarm can be updated by the wish editor after its PendingIntent was scheduled.
+  val isTest = action == ACTION_TEST && alarmId == TEST_ALARM_ID
   // Deleted alarms and stale broadcasts must not produce notifications.
-  if (saved == null || !saved.optBoolean("enabled", true)) return
+  if (!isTest && (saved == null || !saved.optBoolean("enabled", true))) return
   val wish = saved?.optString("wish")?.takeIf { it.isNotBlank() }
    ?: intent.getStringExtra("wish") ?: "Миний хүсэл"
   // An explicitly emptied saved gratitude must not resurrect stale PendingIntent text.
-  val customGratitude = if (saved != null) saved.optString("gratitude").trim()
+  val customGratitude = if (isTest) "Энэ бол нэг удаагийн туршилтын мэдэгдэл."
+   else if (saved != null) saved.optString("gratitude").trim()
    else intent.getStringExtra("gratitude")?.trim().orEmpty()
   val affirmation = if (customGratitude.isNotBlank()) {
    "Баярлалаа.\n" + wish.trim().trimEnd('.', '!', '?') +
@@ -71,7 +73,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
   val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel) else Notification.Builder(context)
   builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-   .setContentTitle("Хүслийн самбар")
+   .setContentTitle(if (isTest) "Хүслийн самбар • Туршилт" else "Хүслийн самбар")
    .setContentText("Баярлалаа · ${wish.take(90)}")
    .setStyle(Notification.BigTextStyle().bigText(affirmation))
    .setCategory(Notification.CATEGORY_ALARM).setPriority(Notification.PRIORITY_MAX)
@@ -91,7 +93,7 @@ class AlarmReceiver : BroadcastReceiver() {
   try { nm.notify(alarmId, builder.build()) } catch (_: SecurityException) { }
 
   // Buttons above dismiss/open only this notice; they do not change saved alarm settings.
-  if (saved != null && saved.optBoolean("enabled", true)) {
+  if (!isTest && saved != null && saved.optBoolean("enabled", true)) {
    val repeat = saved.optJSONArray("repeatDays")
    val hourly = saved.optBoolean("hourly", false)
    if (!hourly && (repeat == null || repeat.length() == 0)) {
@@ -236,6 +238,8 @@ class AlarmReceiver : BroadcastReceiver() {
  }
 
  companion object {
+  const val TEST_ALARM_ID = -7302
+  const val ACTION_TEST = "mn.husliinsambar.app.ACTION_TEST_WISH_ALARM"
   const val ACTION_DISMISS = "mn.husliinsambar.app.ACTION_DISMISS_WISH_NOTICE"
   const val ACTION_CONTINUE = "mn.husliinsambar.app.ACTION_CONTINUE_WISH_NOTICE"
  }

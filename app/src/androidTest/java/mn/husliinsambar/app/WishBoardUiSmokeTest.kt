@@ -380,6 +380,39 @@ class WishBoardUiSmokeTest {
     }
 
     @Test
+    fun oneMinuteTestAlarmDoesNotChangeSavedSchedule() {
+        val context = instrumentation.targetContext
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val notices = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val original = JSONArray().put(JSONObject().put("id", 9123).put("wish","UI TEST WISH")
+            .put("hour",8).put("minute",15).put("enabled",false).put("repeatDays",JSONArray())).toString()
+        assertTrue(prefs.edit().putString("alarms_json", original).commit())
+        val intent = android.content.Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_TEST)
+            .putExtra("alarmId", AlarmReceiver.TEST_ALARM_ID).putExtra("wish","UI TEST WISH")
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    val method = MainActivity::class.java.getDeclaredMethod("scheduleTestAlarm").apply { isAccessible = true }
+                    assertEquals(true, method.invoke(activity))
+                }
+                val pending = android.app.PendingIntent.getBroadcast(context, AlarmReceiver.TEST_ALARM_ID, intent,
+                    android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE)
+                assertNotNull("Test alarm was not scheduled", pending)
+                pending?.let { manager.cancel(it); it.cancel() }
+                instrumentation.runOnMainSync { AlarmReceiver().onReceive(context, intent) }
+                assertEquals(original, prefs.getString("alarms_json",""))
+                assertTrue("Test notification missing", notices.activeNotifications.any { it.id == AlarmReceiver.TEST_ALARM_ID })
+                assertNull("Test alarm unexpectedly repeats", android.app.PendingIntent.getBroadcast(context,
+                    AlarmReceiver.TEST_ALARM_ID, intent, android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE))
+            }
+        } finally {
+            android.app.PendingIntent.getBroadcast(context, AlarmReceiver.TEST_ALARM_ID, intent,
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE)?.let { manager.cancel(it); it.cancel() }
+            notices.cancel(AlarmReceiver.TEST_ALARM_ID)
+        }
+    }
+
+    @Test
     fun editedWishRelinksOnlyItsExistingAlarm() {
         val alarm = JSONObject().put("id", 77).put("wish", "UI TEST WISH")
             .put("hour", 9).put("minute", 15).put("enabled", false)
