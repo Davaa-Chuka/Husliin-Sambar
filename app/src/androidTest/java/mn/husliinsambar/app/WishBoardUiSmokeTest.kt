@@ -366,9 +366,10 @@ class WishBoardUiSmokeTest {
                 val method = MainActivity::class.java.getDeclaredMethod("showAlarms").apply { isAccessible = true }
                 method.invoke(activity)
             }
-            val button = device.wait(Until.findObject(By.text("Зөвшөөрөл")), 10000)
+            val button = device.wait(Until.findObject(By.desc("Сэрүүлгийн зөвшөөрөл нээх")), 10000)
             assertNotNull("Alarm permissions entry missing", button)
-            button!!.click()
+            assertTrue("Permission button label incorrect", button!!.text.equals("Зөвшөөрөл", ignoreCase = true))
+            button.click()
             assertTrue(device.wait(Until.hasObject(By.text("Сэрүүлгийн зөвшөөрөл")), 10000))
             assertTrue(device.wait(Until.hasObject(By.textContains("Мэдэгдэл:")), 10000))
             assertTrue(device.wait(Until.hasObject(By.textContains("Яг цагийн сэрүүлэг:")), 10000))

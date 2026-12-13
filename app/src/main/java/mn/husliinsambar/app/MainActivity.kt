@@ -2318,9 +2318,13 @@ class MainActivity : Activity() {
     private fun openAlarmPermissionSettings(action: String) {
         try {
             val target = Intent(action).apply {
-                if (action == android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                if (action == android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS &&
+                    android.os.Build.VERSION.SDK_INT >= 26) {
                     putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
-                else data = android.net.Uri.parse("package:$packageName")
+                } else if (action == android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS) {
+                    this.action = android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                    data = android.net.Uri.parse("package:$packageName")
+                } else data = android.net.Uri.parse("package:$packageName")
             }
             startActivity(target)
         } catch (_: Exception) {
@@ -2336,7 +2340,7 @@ class MainActivity : Activity() {
     private fun showAlarmPermissionStatus() {
         val notifications = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
         val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
-        val notificationAllowed = notifications.areNotificationsEnabled()
+        val notificationAllowed = androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
         val channelAllowed = android.os.Build.VERSION.SDK_INT < 26 ||
             notifications.getNotificationChannel("wish_alarm")?.importance != android.app.NotificationManager.IMPORTANCE_NONE
         val exactAllowed = android.os.Build.VERSION.SDK_INT < 31 || alarmManager.canScheduleExactAlarms()
@@ -2440,11 +2444,30 @@ class MainActivity : Activity() {
                     }.show()
             }.show()
     }
+    private fun showAlarmListDialog(builder: AlertDialog.Builder) {
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.apply {
+                isAllCaps = false
+                contentDescription = "Сэрүүлгийн зөвшөөрөл нээх"
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isAllCaps = false
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.isAllCaps = false
+        }
+        dialog.show()
+    }
+
     private fun showAlarms() {
         val alarms=getAlarms()
-        if(alarms.isEmpty()) { AlertDialog.Builder(this).setMessage("Одоогоор сэрүүлэг тохируулаагүй байна.").setPositiveButton("Шинэ сэрүүлэг") { _,_ -> chooseAlarm() }.setNeutralButton("Зөвшөөрөл") { _,_ -> showAlarmPermissionStatus() }.setNegativeButton("Хаах",null).show(); return }
+        if(alarms.isEmpty()) {
+            showAlarmListDialog(AlertDialog.Builder(this).setMessage("Одоогоор сэрүүлэг тохируулаагүй байна.")
+                .setPositiveButton("Шинэ сэрүүлэг") { _,_ -> chooseAlarm() }
+                .setNeutralButton("Зөвшөөрөл") { _,_ -> showAlarmPermissionStatus() }
+                .setNegativeButton("Хаах",null))
+            return
+        }
         val labels=alarms.map { a -> "${if(a.enabled) "●" else "○"}  ${if(a.hourly) "Цаг бүр :${String.format("%02d",a.minute)}" else String.format("%02d:%02d",a.hour,a.minute)}  •  ${a.wish}  •  ${if(a.hourly) "24 цаг давтана" else if(a.repeatDays.isEmpty()) "Нэг удаа" else "Давтана"}" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Миний сэрүүлгүүд").setItems(labels) { _,i ->
+        showAlarmListDialog(AlertDialog.Builder(this).setTitle("Миний сэрүүлгүүд").setItems(labels) { _,i ->
             val a=alarms[i]
             AlertDialog.Builder(this).setTitle(a.wish).setItems(arrayOf(if(a.enabled) "Түр унтраах" else "Идэвхжүүлэх","Цагийг өөрчлөх","Устгах")) { _,action ->
                 when(action) {
@@ -2453,7 +2476,7 @@ class MainActivity : Activity() {
                     2 -> { val am=getSystemService(ALARM_SERVICE) as AlarmManager; val pi=PendingIntent.getBroadcast(this,a.id,Intent(this,AlarmReceiver::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE); am.cancel(pi); saveAlarms(alarms.filterNot{it.id==a.id}); showAlarms() }
                 }
             }.show()
-        }.setPositiveButton("＋ Шинэ сэрүүлэг") { _,_ -> chooseAlarm() }.setNeutralButton("Зөвшөөрөл") { _,_ -> showAlarmPermissionStatus() }.setNegativeButton("Хаах",null).show()
+        }.setPositiveButton("＋ Шинэ сэрүүлэг") { _,_ -> chooseAlarm() }.setNeutralButton("Зөвшөөрөл") { _,_ -> showAlarmPermissionStatus() }.setNegativeButton("Хаах",null))
     }
 
 }
