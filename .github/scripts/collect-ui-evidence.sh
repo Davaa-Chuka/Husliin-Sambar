@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Preserve Gradle's complete six-test regression and its XML reports.
+# Preserve Gradle's complete UI regression and its XML reports.
 gradle connectedDebugAndroidTest
 # Gradle removes the target after instrumentation. Reinstall and run only the
 # evidence scenario again, keeping both APKs installed until files are collected.

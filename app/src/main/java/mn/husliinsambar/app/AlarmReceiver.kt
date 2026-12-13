@@ -30,7 +30,8 @@ class AlarmReceiver : BroadcastReceiver() {
   }
 
   // The saved alarm can be updated by the wish editor after its PendingIntent was scheduled.
-  if (saved != null && !saved.optBoolean("enabled", true)) return
+  // Deleted alarms and stale broadcasts must not produce notifications.
+  if (saved == null || !saved.optBoolean("enabled", true)) return
   val wish = saved?.optString("wish")?.takeIf { it.isNotBlank() }
    ?: intent.getStringExtra("wish") ?: "Миний хүсэл"
   // An explicitly emptied saved gratitude must not resurrect stale PendingIntent text.
@@ -86,7 +87,8 @@ class AlarmReceiver : BroadcastReceiver() {
      .bigLargeIcon(null as android.graphics.Bitmap?).setSummaryText(affirmation.take(200)))
    }
   } catch (_: Exception) { }
-  nm.notify(alarmId, builder.build())
+  // A denied notification permission must not stop repeating alarms from being rescheduled.
+  try { nm.notify(alarmId, builder.build()) } catch (_: SecurityException) { }
 
   // Buttons above dismiss/open only this notice; they do not change saved alarm settings.
   if (saved != null && saved.optBoolean("enabled", true)) {

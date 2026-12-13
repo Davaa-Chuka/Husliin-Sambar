@@ -314,6 +314,52 @@ class WishBoardUiSmokeTest {
     }
 
     @Test
+    fun alarmReceiverKeepsHourlyEnabledAndIgnoresDisabledOrDeleted() {
+        val context = instrumentation.targetContext
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val notices = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        fun entry(id: Int, enabled: Boolean, hourly: Boolean) = JSONObject()
+            .put("id", id).put("wish", "SYNTHETIC ALARM").put("hour", 8)
+            .put("minute", 15).put("enabled", enabled).put("hourly", hourly)
+            .put("repeatDays", JSONArray()).put("gratitude", "Test")
+        fun intent(id: Int) = android.content.Intent(context, AlarmReceiver::class.java)
+            .putExtra("alarmId", id).putExtra("wish", "SYNTHETIC ALARM")
+        fun pending(id: Int) = android.app.PendingIntent.getBroadcast(context, id, intent(id),
+            android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val hourlyId = 81001
+        val oneTimeId = 81002
+        val disabledId = 81003
+        val deletedId = 81004
+        val ids = listOf(hourlyId, oneTimeId, disabledId, deletedId)
+        try {
+            assertTrue(prefs.edit().putString("alarms_json", JSONArray()
+                .put(entry(hourlyId, true, true)).put(entry(oneTimeId, true, false))
+                .put(entry(disabledId, false, true)).toString()).commit())
+            instrumentation.runOnMainSync {
+                for (id in ids) AlarmReceiver().onReceive(context, intent(id))
+            }
+            instrumentation.waitForIdleSync()
+            val saved = JSONArray(prefs.getString("alarms_json", "[]"))
+            assertTrue("Hourly alarm stopped after first fire", saved.getJSONObject(0).getBoolean("enabled"))
+            assertFalse("One-time alarm did not turn off", saved.getJSONObject(1).getBoolean("enabled"))
+            assertFalse(saved.getJSONObject(2).getBoolean("enabled"))
+            assertNotNull("Hourly next PendingIntent missing", pending(hourlyId))
+            assertNull("Disabled alarm rescheduled", pending(disabledId))
+            assertNull("Deleted alarm rescheduled", pending(deletedId))
+            val visible = notices.activeNotifications.map { it.id }
+            assertTrue("Hourly notification missing", hourlyId in visible)
+            assertTrue("One-time notification missing", oneTimeId in visible)
+            assertFalse("Disabled alarm produced notification", disabledId in visible)
+            assertFalse("Deleted alarm produced notification", deletedId in visible)
+        } finally {
+            for (id in ids) {
+                pending(id)?.let { manager.cancel(it); it.cancel() }
+                notices.cancel(id)
+            }
+        }
+    }
+
+    @Test
     fun editedWishRelinksOnlyItsExistingAlarm() {
         val alarm = JSONObject().put("id", 77).put("wish", "UI TEST WISH")
             .put("hour", 9).put("minute", 15).put("enabled", false)
